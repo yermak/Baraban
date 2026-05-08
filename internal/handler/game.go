@@ -2,9 +2,9 @@ package handler
 
 import (
 	"baraban/internal/domain"
+	"baraban/internal/repository"
 	"baraban/internal/usecase"
 	"encoding/json"
-	"fmt"
 	"net/http"
 )
 
@@ -14,60 +14,34 @@ import (
 func SpinHandler(w http.ResponseWriter, r *http.Request) {
 	var req domain.SpinRequest
 
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	// Validate input
-	if req.PlayerCount <= 0 {
-		http.Error(w, "player_count must be greater than 0", http.StatusBadRequest)
+	if len(req.Players) == 0 {
+		http.Error(w, "At least one player is required", http.StatusBadRequest)
 		return
 	}
-	if req.MapCount <= 0 && req.Map == "" {
-		http.Error(w, "Either map_count or map is required", http.StatusBadRequest)
+	if len(req.Maps) == 0 {
+		http.Error(w, "At least one map is required", http.StatusBadRequest)
 		return
 	}
 
-	// Generate player names if not provided
-	players := make([]string, req.PlayerCount)
-	for i := 0; i < req.PlayerCount; i++ {
-		players[i] = fmt.Sprintf("Player%d", i+1)
-	}
+	game := usecase.GenerateGame(req.Players, req.Maps)
 
-	// Create maps slice
-	var maps []string
-	if req.Map != "" {
-		maps = []string{req.Map}
-	} else {
-		// Generate default map names
-		for i := 0; i < req.MapCount; i++ {
-			maps = append(maps, fmt.Sprintf("Map%d", i+1))
-		}
-	}
-
-	// Generate game
-	game := usecase.GenerateGame(players, maps)
-
-	// Build response
 	response := domain.SpinResponse{
-		GameID: game.ID,
-		Map:    game.Map,
-		Teams:  make([]domain.TeamResponse, 0, len(game.Teams)),
+		GameID:    game.ID,
+		Timestamp: game.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		Map:       game.Map,
 	}
 
 	for _, team := range game.Teams {
-		teamResp := domain.TeamResponse{
-			Number:  team.Number,
-			Players: make([]domain.PlayerResponse, 0, len(team.Players)),
-		}
+		teamResp := domain.TeamResponse{Number: team.Number}
 		for _, player := range team.Players {
 			teamResp.Players = append(teamResp.Players, domain.PlayerResponse{
-				Name:       player.Name,
-				Race:       player.Race.String(),
-				Team:       player.Team,
-				IsComputer: player.IsComputer,
+				Name: player.Name,
+				Race: player.Race.String(),
 			})
 		}
 		response.Teams = append(response.Teams, teamResp)
@@ -77,36 +51,33 @@ func SpinHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// ResultHandlerFunc is a function type for handling result requests
-type ResultHandlerFunc func(w http.ResponseWriter, r *http.Request)
-
 // MakeResultHandler creates a result handler function with repository dependency
-func MakeResultHandler(repo interface{}) ResultHandlerFunc {
+func MakeResultHandler(repo repository.GameRepository) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req domain.ResultRequest
 
-		err := json.NewDecoder(r.Body).Decode(&req)
-		if err != nil {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "Invalid request body", http.StatusBadRequest)
 			return
 		}
 
-		// Validate input
 		if req.GameID == "" {
-			http.Error(w, "game_id is required", http.StatusBadRequest)
+			http.Error(w, "gameId is required", http.StatusBadRequest)
 			return
 		}
 		if req.WinningTeam != 1 && req.WinningTeam != 2 {
-			http.Error(w, "winning_team must be 1 or 2", http.StatusBadRequest)
+			http.Error(w, "winningTeam must be 1 or 2", http.StatusBadRequest)
 			return
 		}
 
-		// For now, just return success (repository integration in next task)
-		response := domain.ResultResponse{
-			GameID: req.GameID,
-			Status: "completed",
+		if repo != nil {
+			if err := usecase.RecordGameResult(repo, req.GameID, req.WinningTeam); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 		}
 
+		response := domain.ResultResponse{Success: true, Message: "Game recorded"}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(response)
 	}

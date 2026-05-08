@@ -20,7 +20,7 @@ func TestCreateGame(t *testing.T) {
 
 	game := &domain.Game{
 		ID:     "test-id-1",
-		Status: domain.GameStatusPending,
+		Status: domain.GameStatusDraft,
 		Teams: []domain.Team{
 			{
 				Number: 1,

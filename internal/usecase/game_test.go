@@ -162,8 +162,8 @@ func TestGenerateGame(t *testing.T) {
 	if game.ID == "" {
 		t.Error("GenerateGame() returned game with empty ID")
 	}
-	if game.Status != domain.GameStatusPending {
-		t.Errorf("Game status = %v, want %v", game.Status, domain.GameStatusPending)
+	if game.Status != domain.GameStatusDraft {
+		t.Errorf("Game status = %v, want %v", game.Status, domain.GameStatusDraft)
 	}
 	if game.Map == "" {
 		t.Error("GenerateGame() returned game with empty map")

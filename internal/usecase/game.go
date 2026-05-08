@@ -108,7 +108,7 @@ func GenerateGame(players []string, maps []string) *domain.Game {
 
 	game := &domain.Game{
 		ID:        gameID,
-		Status:    domain.GameStatusPending,
+		Status:    domain.GameStatusDraft,
 		Teams:     teams,
 		Map:       selectedMap,
 		CreatedAt: time.Now(),

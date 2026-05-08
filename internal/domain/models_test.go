@@ -90,20 +90,20 @@ func TestGameCreation(t *testing.T) {
 	}
 
 	game := Game{
-		ID:           "game-1",
-		Status:       GameStatusPending,
-		Teams:        teams,
-		Map:          "Lost Temple",
-		WinningTeam:  nil,
-		CreatedAt:    now,
-		CompletedAt:  nil,
+		ID:          "game-1",
+		Status:      GameStatusDraft,
+		Teams:       teams,
+		Map:         "Lost Temple",
+		WinningTeam: nil,
+		CreatedAt:   now,
+		CompletedAt: nil,
 	}
 
 	if game.ID != "game-1" {
 		t.Errorf("Game.ID = %v, want %v", game.ID, "game-1")
 	}
-	if game.Status != GameStatusPending {
-		t.Errorf("Game.Status = %v, want %v", game.Status, GameStatusPending)
+	if game.Status != GameStatusDraft {
+		t.Errorf("Game.Status = %v, want %v", game.Status, GameStatusDraft)
 	}
 	if len(game.Teams) != 2 {
 		t.Errorf("Game.Teams length = %d, want 2", len(game.Teams))
@@ -127,8 +127,7 @@ func TestGameStatusString(t *testing.T) {
 		status GameStatus
 		want   string
 	}{
-		{GameStatusPending, "pending"},
-		{GameStatusInProgress, "in_progress"},
+		{GameStatusDraft, "draft"},
 		{GameStatusCompleted, "completed"},
 	}
 	for _, tt := range tests {

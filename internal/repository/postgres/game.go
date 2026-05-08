@@ -134,13 +134,11 @@ func parseRace(s string) domain.Race {
 
 func parseGameStatus(s string) domain.GameStatus {
 	switch s {
-	case "pending":
-		return domain.GameStatusPending
-	case "in_progress":
-		return domain.GameStatusInProgress
+	case "draft":
+		return domain.GameStatusDraft
 	case "completed":
 		return domain.GameStatusCompleted
 	default:
-		return domain.GameStatusPending
+		return domain.GameStatusDraft
 	}
 }

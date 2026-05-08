@@ -14,7 +14,7 @@ func TestEndToEndWorkflow(t *testing.T) {
 
 	game := usecase.GenerateGame(players, maps)
 
-	if game.ID == "" || game.Status != domain.GameStatusPending {
+	if game.ID == "" || game.Status != domain.GameStatusDraft {
 		t.Fatal("Game generation failed")
 	}
 

@@ -49,18 +49,15 @@ type Team struct {
 type GameStatus int
 
 const (
-	GameStatusPending GameStatus = iota
-	GameStatusInProgress
+	GameStatusDraft GameStatus = iota
 	GameStatusCompleted
 )
 
 // String returns the string representation of a GameStatus
 func (s GameStatus) String() string {
 	switch s {
-	case GameStatusPending:
-		return "pending"
-	case GameStatusInProgress:
-		return "in_progress"
+	case GameStatusDraft:
+		return "draft"
 	case GameStatusCompleted:
 		return "completed"
 	default:
@@ -81,40 +78,38 @@ type Game struct {
 
 // SpinRequest represents a request to spin teams
 type SpinRequest struct {
-	PlayerCount int    `json:"player_count"`
-	MapCount    int    `json:"map_count"`
-	Map         string `json:"map,omitempty"`
+	Players []string `json:"players"`
+	Maps    []string `json:"maps"`
 }
 
 // PlayerResponse represents a player in API responses
 type PlayerResponse struct {
-	Name       string `json:"name"`
-	Race       string `json:"race"`
-	Team       int    `json:"team"`
-	IsComputer bool   `json:"is_computer"`
+	Name string `json:"name"`
+	Race string `json:"race"`
 }
 
 // TeamResponse represents a team in API responses
 type TeamResponse struct {
-	Number  int               `json:"number"`
+	Number  int              `json:"number"`
 	Players []PlayerResponse `json:"players"`
 }
 
 // SpinResponse represents the response from a spin request
 type SpinResponse struct {
-	GameID string          `json:"game_id"`
-	Teams  []TeamResponse  `json:"teams"`
-	Map    string          `json:"map"`
+	GameID    string         `json:"gameId"`
+	Teams     []TeamResponse `json:"teams"`
+	Map       string         `json:"map"`
+	Timestamp string         `json:"timestamp"`
 }
 
 // ResultRequest represents a request to record game result
 type ResultRequest struct {
-	GameID       string `json:"game_id"`
-	WinningTeam  int    `json:"winning_team"`
+	GameID      string `json:"gameId"`
+	WinningTeam int    `json:"winningTeam"`
 }
 
 // ResultResponse represents the response from a result request
 type ResultResponse struct {
-	GameID string `json:"game_id"`
-	Status string `json:"status"`
+	Success bool   `json:"success"`
+	Message string `json:"message"`
 }

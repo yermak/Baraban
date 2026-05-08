@@ -11,9 +11,8 @@ import (
 
 func TestSpinHandler(t *testing.T) {
 	req := httptest.NewRequest("POST", "/api/games/spin", bytes.NewBufferString(`{
-		"player_count": 4,
-		"map_count": 2,
-		"map": "Lost Temple"
+		"players": ["Alice", "Bob", "Charlie", "Dave"],
+		"maps": ["Lost Temple", "Destination"]
 	}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -49,5 +48,35 @@ func TestSpinHandlerBadRequest(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("SpinHandler with bad JSON returned status %d, want 400", w.Code)
+	}
+}
+
+func TestSpinHandlerNoPlayers(t *testing.T) {
+	req := httptest.NewRequest("POST", "/api/games/spin", bytes.NewBufferString(`{
+		"players": [],
+		"maps": ["Lost Temple"]
+	}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	SpinHandler(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("SpinHandler with no players returned status %d, want 400", w.Code)
+	}
+}
+
+func TestSpinHandlerNoMaps(t *testing.T) {
+	req := httptest.NewRequest("POST", "/api/games/spin", bytes.NewBufferString(`{
+		"players": ["Alice", "Bob"],
+		"maps": []
+	}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	SpinHandler(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("SpinHandler with no maps returned status %d, want 400", w.Code)
 	}
 }
