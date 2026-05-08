@@ -58,3 +58,30 @@ func DistributeTeams(playerNames []string) []domain.Team {
 
 	return teams
 }
+
+// AssignRaces assigns races to players with the constraint that the first 4 assignments
+// use each unique race exactly once (in shuffled order), and after all 4 are used,
+// repeats are allowed randomly.
+func AssignRaces(teamSize int) []domain.Race {
+	races := make([]domain.Race, teamSize)
+	racePool := make([]domain.Race, len(domain.AllRaces))
+	copy(racePool, domain.AllRaces)
+
+	// Shuffle initial pool
+	rand.Shuffle(len(racePool), func(i, j int) {
+		racePool[i], racePool[j] = racePool[j], racePool[i]
+	})
+
+	poolIndex := 0
+	for i := 0; i < teamSize; i++ {
+		if poolIndex < len(racePool) {
+			races[i] = racePool[poolIndex]
+			poolIndex++
+		} else {
+			// Pool exhausted, pick random from all races
+			races[i] = domain.AllRaces[rand.Intn(len(domain.AllRaces))]
+		}
+	}
+
+	return races
+}

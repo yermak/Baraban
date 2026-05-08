@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"testing"
+
+	"baraban/internal/domain"
 )
 
 func TestDistributeTeamsEvenCount(t *testing.T) {
@@ -56,5 +58,59 @@ func TestDistributeTeamsSinglePlayer(t *testing.T) {
 	totalPlayers := len(teams[0].Players) + len(teams[1].Players)
 	if totalPlayers != 2 {
 		t.Errorf("Total players = %d, want 2 (1 + computer)", totalPlayers)
+	}
+}
+
+func TestAssignRacesNoRepeats(t *testing.T) {
+	teamSize := 4
+	races := AssignRaces(teamSize)
+
+	if len(races) != 4 {
+		t.Errorf("AssignRaces(%d) returned %d races, want 4", teamSize, len(races))
+	}
+
+	seen := make(map[domain.Race]bool)
+	for _, race := range races {
+		if seen[race] {
+			t.Errorf("Race %v appears more than once", race)
+		}
+		seen[race] = true
+	}
+}
+
+func TestAssignRacesWithRepeats(t *testing.T) {
+	teamSize := 6
+	races := AssignRaces(teamSize)
+
+	if len(races) != 6 {
+		t.Errorf("AssignRaces(%d) returned %d races, want 6", teamSize, len(races))
+	}
+
+	seen := make(map[domain.Race]int)
+	for _, race := range races {
+		seen[race]++
+	}
+
+	totalUnique := 0
+	for _, count := range seen {
+		if count > 0 {
+			totalUnique++
+		}
+	}
+
+	if totalUnique < 4 {
+		t.Errorf("Expected at least 4 unique races in 6-player assignment")
+	}
+}
+
+func TestAssignRacesSinglePlayer(t *testing.T) {
+	teamSize := 1
+	races := AssignRaces(teamSize)
+
+	if len(races) != 1 {
+		t.Errorf("AssignRaces(1) returned %d races, want 1", len(races))
+	}
+	if races[0] < domain.RaceTerran || races[0] > domain.RaceRandom {
+		t.Errorf("AssignRaces(1) returned invalid race %v", races[0])
 	}
 }
