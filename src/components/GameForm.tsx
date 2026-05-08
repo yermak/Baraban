@@ -7,8 +7,8 @@ interface GameFormProps {
 }
 
 export function GameForm({ onGameCreated }: GameFormProps) {
-  const [playersText, setPlayersText] = useState('');
-  const [mapsText, setMapsText] = useState('');
+  const [playersText, setPlayersText] = useState(() => localStorage.getItem('baraban_players') ?? '');
+  const [mapsText, setMapsText] = useState(() => localStorage.getItem('baraban_maps') ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -43,7 +43,7 @@ export function GameForm({ onGameCreated }: GameFormProps) {
         <div>Player Names (one per line):</div>
         <textarea
           value={playersText}
-          onChange={(e) => setPlayersText(e.target.value)}
+          onChange={(e) => { setPlayersText(e.target.value); localStorage.setItem('baraban_players', e.target.value); }}
           rows={5}
           style={{ width: '100%', padding: '8px' }}
           disabled={loading}
@@ -54,7 +54,7 @@ export function GameForm({ onGameCreated }: GameFormProps) {
         <div style={{ marginTop: '10px' }}>Maps (one per line):</div>
         <textarea
           value={mapsText}
-          onChange={(e) => setMapsText(e.target.value)}
+          onChange={(e) => { setMapsText(e.target.value); localStorage.setItem('baraban_maps', e.target.value); }}
           rows={3}
           style={{ width: '100%', padding: '8px' }}
           disabled={loading}
