@@ -6,6 +6,44 @@ import (
 	"baraban/internal/domain"
 )
 
+// mockGameRepository implements repository.GameRepository for testing
+type mockGameRepository struct {
+	games map[string]*domain.Game
+}
+
+func newMockGameRepository() *mockGameRepository {
+	return &mockGameRepository{
+		games: make(map[string]*domain.Game),
+	}
+}
+
+func (m *mockGameRepository) CreateGame(game *domain.Game) error {
+	m.games[game.ID] = game
+	return nil
+}
+
+func (m *mockGameRepository) GetGame(gameID string) (*domain.Game, error) {
+	if game, ok := m.games[gameID]; ok {
+		return game, nil
+	}
+	return nil, domain.ErrGameNotFound
+}
+
+func (m *mockGameRepository) UpdateGameResult(gameID string, winningTeam int) error {
+	if game, ok := m.games[gameID]; ok {
+		game.Status = domain.GameStatusCompleted
+		// Set the winning team reference from the teams in the game
+		for _, team := range game.Teams {
+			if team.Number == winningTeam {
+				game.WinningTeam = &team
+				break
+			}
+		}
+		return nil
+	}
+	return domain.ErrGameNotFound
+}
+
 func TestDistributeTeamsEvenCount(t *testing.T) {
 	players := []string{"Alice", "Bob", "Charlie", "Dave"}
 	teams := DistributeTeams(players)
@@ -158,5 +196,36 @@ func TestGenerateGameMapSelection(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("Selected map %q not in provided maps %v", game.Map, maps)
+	}
+}
+
+func TestRecordGameResult(t *testing.T) {
+	repo := newMockGameRepository()
+	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"})
+
+	repo.CreateGame(game)
+
+	err := RecordGameResult(repo, game.ID, 1)
+	if err != nil {
+		t.Errorf("RecordGameResult() error = %v", err)
+	}
+
+	updated, _ := repo.GetGame(game.ID)
+	if updated.Status != domain.GameStatusCompleted {
+		t.Errorf("Game status = %v, want %v", updated.Status, domain.GameStatusCompleted)
+	}
+	if updated.WinningTeam == nil || updated.WinningTeam.Number != 1 {
+		t.Errorf("Winning team = %v, want team with number 1", updated.WinningTeam)
+	}
+}
+
+func TestRecordGameResultInvalidTeam(t *testing.T) {
+	repo := newMockGameRepository()
+	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"})
+	repo.CreateGame(game)
+
+	err := RecordGameResult(repo, game.ID, 3)
+	if err == nil {
+		t.Error("RecordGameResult() with invalid team should return error")
 	}
 }

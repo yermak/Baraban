@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"baraban/internal/domain"
+	"baraban/internal/repository"
 	"github.com/google/uuid"
 )
 
@@ -114,4 +115,14 @@ func GenerateGame(players []string, maps []string) *domain.Game {
 	}
 
 	return game
+}
+
+// RecordGameResult validates and records the result of a game with the winning team.
+// It validates that the winning team is either 1 or 2, then updates the game status.
+func RecordGameResult(repo repository.GameRepository, gameID string, winningTeam int) error {
+	if winningTeam != 1 && winningTeam != 2 {
+		return domain.ErrInvalidWinningTeam
+	}
+
+	return repo.UpdateGameResult(gameID, winningTeam)
 }
