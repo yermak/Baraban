@@ -18,18 +18,20 @@ func main() {
 
 	// Serve index.html for SPA routing
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
-		} else {
-			filePath := filepath.Join(distDir, r.URL.Path)
+		filePath := filepath.Join(distDir, r.URL.Path)
 
-			// Check if file exists
-			if _, err := os.Stat(filePath); err == nil {
-				http.ServeFile(w, r, filePath)
-			} else {
-				// Serve index.html for SPA routing
-				http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
-			}
+		if r.URL.Path == "/" || r.URL.Path == "" {
+			// Never cache index.html so the browser always gets fresh JS references
+			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+			http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
+			return
+		}
+
+		if _, err := os.Stat(filePath); err == nil {
+			http.ServeFile(w, r, filePath)
+		} else {
+			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+			http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
 		}
 	})
 
