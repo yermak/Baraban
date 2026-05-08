@@ -3,7 +3,7 @@ import { spin } from '../api/client';
 import { GameState } from '../types/game';
 
 interface GameFormProps {
-  onGameCreated: (gameState: GameState) => void;
+  onGameCreated: (gameState: GameState, players: string[], maps: string[]) => void;
 }
 
 export function GameForm({ onGameCreated }: GameFormProps) {
@@ -27,7 +27,7 @@ export function GameForm({ onGameCreated }: GameFormProps) {
       }
 
       const response = await spin({ players, maps });
-      onGameCreated(response);
+      onGameCreated(response, players, maps);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate game');
     } finally {

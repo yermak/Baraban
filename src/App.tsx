@@ -14,10 +14,10 @@ function App() {
   const [players, setPlayers] = useState<string[]>([]);
   const [maps, setMaps] = useState<string[]>([]);
 
-  const handleGameCreated = (game: GameState) => {
+  const handleGameCreated = (game: GameState, originalPlayers: string[], originalMaps: string[]) => {
     setGameState(game);
-    setPlayers(game.teams.flatMap((t) => t.players.map((p) => p.name)));
-    setMaps([game.map]);
+    setPlayers(originalPlayers);
+    setMaps(originalMaps);
     setAppState('display');
   };
 
@@ -41,8 +41,6 @@ function App() {
 
   const handleResultSubmit = () => {
     setGameState(null);
-    setPlayers([]);
-    setMaps([]);
     setAppState('form');
   };
 
