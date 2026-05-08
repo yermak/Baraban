@@ -114,3 +114,49 @@ func TestAssignRacesSinglePlayer(t *testing.T) {
 		t.Errorf("AssignRaces(1) returned invalid race %v", races[0])
 	}
 }
+
+func TestGenerateGame(t *testing.T) {
+	players := []string{"Alice", "Bob", "Charlie", "Dave"}
+	maps := []string{"Destination", "Lost Temple"}
+
+	game := GenerateGame(players, maps)
+
+	if game.ID == "" {
+		t.Error("GenerateGame() returned game with empty ID")
+	}
+	if game.Status != domain.GameStatusPending {
+		t.Errorf("Game status = %v, want %v", game.Status, domain.GameStatusPending)
+	}
+	if game.Map == "" {
+		t.Error("GenerateGame() returned game with empty map")
+	}
+	if len(game.Teams) != 2 {
+		t.Errorf("Game has %d teams, want 2", len(game.Teams))
+	}
+
+	for _, team := range game.Teams {
+		for _, player := range team.Players {
+			if player.Race < domain.RaceTerran || player.Race > domain.RaceRandom {
+				t.Errorf("Player %s has invalid race %v", player.Name, player.Race)
+			}
+		}
+	}
+}
+
+func TestGenerateGameMapSelection(t *testing.T) {
+	players := []string{"Alice", "Bob"}
+	maps := []string{"Map1", "Map2", "Map3"}
+
+	game := GenerateGame(players, maps)
+
+	found := false
+	for _, m := range maps {
+		if game.Map == m {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("Selected map %q not in provided maps %v", game.Map, maps)
+	}
+}

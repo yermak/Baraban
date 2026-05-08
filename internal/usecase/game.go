@@ -2,8 +2,10 @@ package usecase
 
 import (
 	"math/rand"
+	"time"
 
 	"baraban/internal/domain"
+	"github.com/google/uuid"
 )
 
 // DistributeTeams distributes players into 2 balanced teams.
@@ -84,4 +86,32 @@ func AssignRaces(teamSize int) []domain.Race {
 	}
 
 	return races
+}
+
+// GenerateGame orchestrates all randomization into one function that generates
+// a complete game with teams, assigned races, and a randomly selected map.
+func GenerateGame(players []string, maps []string) *domain.Game {
+	gameID := uuid.New().String()
+	teams := DistributeTeams(players)
+
+	// Assign races to each team
+	for i := range teams {
+		races := AssignRaces(len(teams[i].Players))
+		for j := range teams[i].Players {
+			teams[i].Players[j].Race = races[j]
+		}
+	}
+
+	// Select random map
+	selectedMap := maps[rand.Intn(len(maps))]
+
+	game := &domain.Game{
+		ID:        gameID,
+		Status:    domain.GameStatusPending,
+		Teams:     teams,
+		Map:       selectedMap,
+		CreatedAt: time.Now(),
+	}
+
+	return game
 }
