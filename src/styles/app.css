@@ -361,6 +361,108 @@ body {
   box-shadow: 0 0 18px rgba(100,100,40,.5);
 }
 
+/* ── HISTORY BUTTON ─────────────────────────────── */
+
+.sc-history-btn {
+  font-size: .75rem;
+}
+
+/* ── HISTORY VIEW ───────────────────────────────── */
+
+.sc-history {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: 4px 0 8px;
+  min-height: 0;
+}
+.sc-history::-webkit-scrollbar { width: 5px; }
+.sc-history::-webkit-scrollbar-track { background: #040508; }
+.sc-history::-webkit-scrollbar-thumb { background: var(--olive-dim); }
+
+.sc-history-empty {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .7rem; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--green-dim);
+}
+
+.sc-history-entry {
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--olive-dim);
+  border-bottom: 1px solid #0c0a06;
+  border-left: 2px solid var(--red-dim);
+  border-right: 1px solid #0c0a06;
+}
+
+.sc-history-meta {
+  display: flex; align-items: center; gap: 12px;
+  padding: 5px 12px;
+  background: linear-gradient(to bottom, #1a1608, #0e0c08);
+  border-bottom: 1px solid var(--red-dim);
+}
+
+.sc-history-date {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .6rem; letter-spacing: .08em;
+  color: var(--green-dim);
+}
+
+.sc-history-map {
+  font-size: .8rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--olive-hi);
+  margin-left: auto;
+}
+
+.sc-history-skipped {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .55rem; letter-spacing: .18em;
+  color: var(--computer);
+  border: 1px solid var(--computer);
+  padding: 1px 5px;
+}
+
+.sc-history-teams {
+  display: grid; grid-template-columns: 1fr 1fr;
+}
+
+.sc-history-team {
+  padding: 6px 0;
+  border-right: 1px solid rgba(0,0,0,.4);
+  transition: opacity .1s;
+}
+.sc-history-team:last-child { border-right: none; }
+
+.sc-history-team.winner {
+  background: linear-gradient(to right, rgba(200,192,80,.06), transparent);
+}
+.sc-history-team.loser { opacity: .38; }
+
+.sc-history-team-hd {
+  display: flex; align-items: center; gap: 6px;
+  padding: 3px 12px 5px;
+  border-bottom: 1px solid rgba(0,0,0,.3);
+  margin-bottom: 2px;
+}
+
+.sc-history-crown {
+  color: var(--olive-hi);
+  font-size: .85rem;
+  text-shadow: 0 0 8px rgba(200,192,80,.7);
+}
+
+.sc-history-team-name {
+  font-size: .75rem; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--olive-hi);
+}
+.sc-history-team.loser .sc-history-team-name { color: var(--olive-text); }
+
+.sc-history-player {
+  display: flex; align-items: center; gap: 7px;
+  padding: 3px 12px;
+}
+
 /* ── VICTORY BANNER ─────────────────────────────── */
 
 .sc-victory-banner {

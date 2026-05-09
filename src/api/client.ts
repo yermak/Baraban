@@ -1,4 +1,20 @@
-import { SpinRequest, SpinResponse, ResultRequest, ResultResponse } from '../types/game';
+import { SpinRequest, SpinResponse, ResultRequest, ResultResponse, HistoryEntry } from '../types/game';
+
+const HISTORY_KEY = 'baraban_history';
+
+export function getHistory(): HistoryEntry[] {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistoryEntry(entry: HistoryEntry): void {
+  const history = getHistory();
+  history.unshift(entry);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+}
 
 const API_BASE = '/api';
 

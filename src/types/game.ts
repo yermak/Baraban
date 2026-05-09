@@ -37,3 +37,11 @@ export interface ResultResponse {
   success: boolean;
   message: string;
 }
+
+export interface HistoryEntry {
+  gameId: string;
+  map: string;
+  date: string;
+  teams: Team[];
+  winningTeam: 1 | 2 | null;
+}

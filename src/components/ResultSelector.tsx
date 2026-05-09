@@ -4,7 +4,7 @@ import { GameState } from '../types/game';
 
 interface ResultSelectorProps {
   gameState: GameState;
-  onSubmit: () => void;
+  onResult: (winningTeam: 1 | 2 | null) => void;
 }
 
 const TEAM_NAMES = ['Alpha', 'Bravo'];
@@ -15,7 +15,7 @@ function raceKey(race: string): string {
   return 'computer';
 }
 
-export function ResultSelector({ gameState, onSubmit }: ResultSelectorProps) {
+export function ResultSelector({ gameState, onResult }: ResultSelectorProps) {
   const [winningTeam, setWinningTeam] = useState<1 | 2 | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +26,7 @@ export function ResultSelector({ gameState, onSubmit }: ResultSelectorProps) {
     setLoading(true);
     try {
       await recordResult({ gameId: gameState.gameId, winningTeam });
-      onSubmit();
+      onResult(winningTeam);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to record result');
     } finally {
@@ -80,7 +80,7 @@ export function ResultSelector({ gameState, onSubmit }: ResultSelectorProps) {
           : <span className="sc-status">Select the victorious team and record result</span>
         }
         <div className="sc-action-space" />
-        <button className="sc-btn" onClick={onSubmit} disabled={loading}>
+        <button className="sc-btn" onClick={() => onResult(null)} disabled={loading}>
           Skip
         </button>
         <button className="sc-btn primary" onClick={handleSubmit} disabled={loading || winningTeam === null}>

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { GameForm } from './components/GameForm';
 import { GameDisplay } from './components/GameDisplay';
 import { ResultSelector } from './components/ResultSelector';
-import { GameState } from './types/game';
-import { spin } from './api/client';
+import { GameHistory } from './components/GameHistory';
+import { GameState, HistoryEntry } from './types/game';
+import { spin, getHistory, saveHistoryEntry } from './api/client';
 
-type AppState = 'form' | 'display' | 'result';
+type AppState = 'form' | 'display' | 'result' | 'history';
 
 function teamsToNames(game: GameState): string[][] {
   return game.teams.map(t => t.players.map(p => p.name));
@@ -15,6 +16,7 @@ const STATE_LABEL: Record<AppState, string> = {
   form:    'CONFIGURE MATCH',
   display: 'REVIEW TEAMS',
   result:  'RECORD RESULT',
+  history: 'MATCH HISTORY',
 };
 
 function App() {
@@ -24,6 +26,7 @@ function App() {
   const [players, setPlayers] = useState<string[]>([]);
   const [maps, setMaps] = useState<string[]>([]);
   const [previousTeams, setPreviousTeams] = useState<string[][] | undefined>(undefined);
+  const [history, setHistory] = useState<HistoryEntry[]>(() => getHistory());
 
   const handleGameCreated = (game: GameState, originalPlayers: string[], originalMaps: string[]) => {
     setGameState(game);
@@ -49,9 +52,25 @@ function App() {
 
   const handleConfirm = () => setAppState('result');
 
-  const handleResultSubmit = () => {
+  const handleResult = (winningTeam: 1 | 2 | null) => {
+    if (gameState) {
+      const entry: HistoryEntry = {
+        gameId: gameState.gameId,
+        map: gameState.map,
+        date: gameState.timestamp,
+        teams: gameState.teams,
+        winningTeam,
+      };
+      saveHistoryEntry(entry);
+      setHistory(getHistory());
+    }
     setGameState(null);
     setAppState('form');
+  };
+
+  const handleShowHistory = () => {
+    setHistory(getHistory());
+    setAppState('history');
   };
 
   return (
@@ -64,10 +83,9 @@ function App() {
         <div className="sc-subtitle">Team Generator</div>
         <div className="sc-topbar-space" />
         <div className="sc-status">{STATE_LABEL[appState]}</div>
-        <div className="sc-online">
-          <div className="sc-online-dot" />
-          Online
-        </div>
+        <button className="sc-btn sc-history-btn" onClick={handleShowHistory}>
+          History
+        </button>
       </header>
 
       <div className="sc-content">
@@ -83,7 +101,10 @@ function App() {
           />
         )}
         {appState === 'result' && gameState && (
-          <ResultSelector gameState={gameState} onSubmit={handleResultSubmit} />
+          <ResultSelector gameState={gameState} onResult={handleResult} />
+        )}
+        {appState === 'history' && (
+          <GameHistory history={history} onBack={() => setAppState('form')} />
         )}
       </div>
     </div>
