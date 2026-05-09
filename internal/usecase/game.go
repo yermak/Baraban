@@ -165,9 +165,10 @@ func setsEqual(a, b map[string]struct{}) bool {
 	return true
 }
 
-// RecordGameResult validates and records the result of a game with the winning team.
-func RecordGameResult(repo repository.GameRepository, gameID string, winningTeam int) error {
-	if winningTeam != 1 && winningTeam != 2 {
+// RecordGameResult records the outcome of a game. winningTeam may be 1, 2,
+// or nil (skipped). The game is marked completed in all valid cases.
+func RecordGameResult(repo repository.GameRepository, gameID string, winningTeam *int) error {
+	if winningTeam != nil && *winningTeam != 1 && *winningTeam != 2 {
 		return domain.ErrInvalidWinningTeam
 	}
 	return repo.UpdateGameResult(gameID, winningTeam)

@@ -109,10 +109,14 @@ func (r *GameRepository) GetGame(gameID string) (*domain.Game, error) {
 	return game, nil
 }
 
-func (r *GameRepository) UpdateGameResult(gameID string, winningTeam int) error {
+func (r *GameRepository) UpdateGameResult(gameID string, winningTeam *int) error {
+	var team sql.NullInt32
+	if winningTeam != nil {
+		team = sql.NullInt32{Int32: int32(*winningTeam), Valid: true}
+	}
 	_, err := r.db.Exec(
 		`UPDATE games SET status = $1, winning_team = $2, completed_at = $3 WHERE id = $4`,
-		domain.GameStatusCompleted.String(), winningTeam, time.Now(), gameID,
+		domain.GameStatusCompleted.String(), team, time.Now(), gameID,
 	)
 	return err
 }

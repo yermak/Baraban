@@ -103,10 +103,11 @@ type SpinResponse struct {
 	Timestamp string         `json:"timestamp"`
 }
 
-// ResultRequest represents a request to record game result
+// ResultRequest represents a request to record game result.
+// WinningTeam is nil when the game is recorded as skipped.
 type ResultRequest struct {
 	GameID      string `json:"gameId"`
-	WinningTeam int    `json:"winningTeam"`
+	WinningTeam *int   `json:"winningTeam"`
 }
 
 // ResultResponse represents the response from a result request

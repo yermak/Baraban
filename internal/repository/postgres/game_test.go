@@ -72,8 +72,7 @@ func TestUpdateGameResult(t *testing.T) {
 	gameID := "test-id-1"
 	winningTeam := 1
 
-	err := repo.UpdateGameResult(gameID, winningTeam)
-	if err != nil {
+	if err := repo.UpdateGameResult(gameID, &winningTeam); err != nil {
 		t.Errorf("UpdateGameResult() error = %v", err)
 	}
 }

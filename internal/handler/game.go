@@ -51,7 +51,8 @@ func SpinHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// MakeResultHandler creates a result handler function with repository dependency
+// MakeResultHandler creates a result handler with repository dependency.
+// req.WinningTeam may be 1, 2, or null (skipped).
 func MakeResultHandler(repo repository.GameRepository) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req domain.ResultRequest
@@ -65,8 +66,8 @@ func MakeResultHandler(repo repository.GameRepository) http.HandlerFunc {
 			http.Error(w, "gameId is required", http.StatusBadRequest)
 			return
 		}
-		if req.WinningTeam != 1 && req.WinningTeam != 2 {
-			http.Error(w, "winningTeam must be 1 or 2", http.StatusBadRequest)
+		if req.WinningTeam != nil && *req.WinningTeam != 1 && *req.WinningTeam != 2 {
+			http.Error(w, "winningTeam must be 1, 2, or null", http.StatusBadRequest)
 			return
 		}
 
