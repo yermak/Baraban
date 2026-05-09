@@ -78,8 +78,9 @@ type Game struct {
 
 // SpinRequest represents a request to spin teams
 type SpinRequest struct {
-	Players []string `json:"players"`
-	Maps    []string `json:"maps"`
+	Players       []string   `json:"players"`
+	Maps          []string   `json:"maps"`
+	PreviousTeams [][]string `json:"previousTeams,omitempty"`
 }
 
 // PlayerResponse represents a player in API responses

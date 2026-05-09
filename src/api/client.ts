@@ -1,6 +1,6 @@
 import { SpinRequest, SpinResponse, ResultRequest, ResultResponse } from '../types/game';
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE = '/api';
 
 export async function spin(request: SpinRequest): Promise<SpinResponse> {
   const response = await fetch(`${API_BASE}/games/spin`, {

@@ -7,27 +7,39 @@ import { spin } from './api/client';
 
 type AppState = 'form' | 'display' | 'result';
 
+function teamsToNames(game: GameState): string[][] {
+  return game.teams.map(t => t.players.map(p => p.name));
+}
+
+const STATE_LABEL: Record<AppState, string> = {
+  form:    'CONFIGURE MATCH',
+  display: 'REVIEW TEAMS',
+  result:  'RECORD RESULT',
+};
+
 function App() {
   const [appState, setAppState] = useState<AppState>('form');
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(false);
   const [players, setPlayers] = useState<string[]>([]);
   const [maps, setMaps] = useState<string[]>([]);
+  const [previousTeams, setPreviousTeams] = useState<string[][] | undefined>(undefined);
 
   const handleGameCreated = (game: GameState, originalPlayers: string[], originalMaps: string[]) => {
     setGameState(game);
     setPlayers(originalPlayers);
     setMaps(originalMaps);
+    setPreviousTeams(teamsToNames(game));
     setAppState('display');
   };
 
   const handleReSpin = async () => {
     if (!players.length || !maps.length) return;
-
     setLoading(true);
     try {
-      const newGame = await spin({ players, maps });
+      const newGame = await spin({ players, maps, previousTeams });
       setGameState(newGame);
+      setPreviousTeams(teamsToNames(newGame));
     } catch (err) {
       console.error('Re-spin failed:', err);
     } finally {
@@ -35,9 +47,7 @@ function App() {
     }
   };
 
-  const handleConfirm = () => {
-    setAppState('result');
-  };
+  const handleConfirm = () => setAppState('result');
 
   const handleResultSubmit = () => {
     setGameState(null);
@@ -45,23 +55,37 @@ function App() {
   };
 
   return (
-    <div style={{ fontFamily: 'Arial, sans-serif' }}>
-      {appState === 'form' && (
-        <GameForm onGameCreated={handleGameCreated} />
-      )}
+    <div className="sc-app">
+      <header className="sc-topbar">
+        <div className="sc-logo">
+          <div className="sc-logo-text">SC<br/>BW</div>
+        </div>
+        <div className="sc-title">Baraban</div>
+        <div className="sc-subtitle">Team Generator</div>
+        <div className="sc-topbar-space" />
+        <div className="sc-status">{STATE_LABEL[appState]}</div>
+        <div className="sc-online">
+          <div className="sc-online-dot" />
+          Online
+        </div>
+      </header>
 
-      {appState === 'display' && gameState && (
-        <GameDisplay
-          gameState={gameState}
-          onReSpin={handleReSpin}
-          onConfirm={handleConfirm}
-          loading={loading}
-        />
-      )}
-
-      {appState === 'result' && gameState && (
-        <ResultSelector gameState={gameState} onSubmit={handleResultSubmit} />
-      )}
+      <div className="sc-content">
+        {appState === 'form' && (
+          <GameForm onGameCreated={handleGameCreated} previousTeams={previousTeams} />
+        )}
+        {appState === 'display' && gameState && (
+          <GameDisplay
+            gameState={gameState}
+            onReSpin={handleReSpin}
+            onConfirm={handleConfirm}
+            loading={loading}
+          />
+        )}
+        {appState === 'result' && gameState && (
+          <ResultSelector gameState={gameState} onSubmit={handleResultSubmit} />
+        )}
+      </div>
     </div>
   );
 }

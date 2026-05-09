@@ -18,6 +18,7 @@ export interface GameState {
 export interface SpinRequest {
   players: string[];
   maps: string[];
+  previousTeams?: string[][];
 }
 
 export interface SpinResponse {

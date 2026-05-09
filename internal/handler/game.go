@@ -28,7 +28,7 @@ func SpinHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	game := usecase.GenerateGame(req.Players, req.Maps)
+	game := usecase.GenerateGame(req.Players, req.Maps, req.PreviousTeams)
 
 	response := domain.SpinResponse{
 		GameID:    game.ID,

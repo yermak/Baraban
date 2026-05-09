@@ -2,6 +2,7 @@ package main
 
 import (
 	"baraban/internal/handler"
+	"flag"
 	"log"
 	"net/http"
 	"os"
@@ -9,19 +10,18 @@ import (
 )
 
 func main() {
-	// Register API handlers
+	port := flag.String("port", "8080", "HTTP port to listen on")
+	flag.Parse()
+
 	http.HandleFunc("POST /api/games/spin", handler.SpinHandler)
 	http.HandleFunc("POST /api/games/result", handler.MakeResultHandler(nil))
 
-	// Serve frontend from dist directory
 	distDir := filepath.Join(".", "dist")
 
-	// Serve index.html for SPA routing
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		filePath := filepath.Join(distDir, r.URL.Path)
 
 		if r.URL.Path == "/" || r.URL.Path == "" {
-			// Never cache index.html so the browser always gets fresh JS references
 			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 			http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
 			return
@@ -35,8 +35,8 @@ func main() {
 		}
 	})
 
-	log.Println("Server starting on http://localhost:8080")
-	if err := http.ListenAndServe(":8080", nil); err != nil {
+	log.Printf("Server starting on http://localhost:%s", *port)
+	if err := http.ListenAndServe(":"+*port, nil); err != nil {
 		log.Fatal(err)
 	}
 }

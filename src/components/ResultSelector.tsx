@@ -7,20 +7,25 @@ interface ResultSelectorProps {
   onSubmit: () => void;
 }
 
+const TEAM_NAMES = ['Alpha', 'Bravo'];
+
+function raceKey(race: string): string {
+  const r = race.toLowerCase();
+  if (r === 'terran' || r === 'protoss' || r === 'zerg' || r === 'random') return r;
+  return 'computer';
+}
+
 export function ResultSelector({ gameState, onSubmit }: ResultSelectorProps) {
-  const [winningTeam, setWinningTeam] = useState<1 | 2>(1);
+  const [winningTeam, setWinningTeam] = useState<1 | 2 | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async () => {
+    if (winningTeam === null) return;
     setError('');
     setLoading(true);
-
     try {
-      await recordResult({
-        gameId: gameState.gameId,
-        winningTeam,
-      });
+      await recordResult({ gameId: gameState.gameId, winningTeam });
       onSubmit();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to record result');
@@ -30,72 +35,58 @@ export function ResultSelector({ gameState, onSubmit }: ResultSelectorProps) {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '400px' }}>
-      <h2>Record Result</h2>
-
-      <div style={{ marginBottom: '20px' }}>
-        <h3>Game Map: {gameState.map}</h3>
+    <>
+      <div className="sc-choose-winner-title">Choose Winner</div>
+      <div className="sc-two-panel">
+        {gameState.teams.map((team) => {
+          const isSelected = winningTeam === team.number;
+          return (
+            <div
+              key={team.number}
+              className={`sc-panel${isSelected ? ' selected' : ''}`}
+              style={{ cursor: loading ? 'not-allowed' : 'pointer' }}
+              onClick={() => !loading && setWinningTeam(team.number as 1 | 2)}
+            >
+              <div className="sc-victory-banner">▶ Victory</div>
+              <div className="sc-panel-hd">
+                <span className="sc-panel-title">Team {TEAM_NAMES[team.number - 1]}</span>
+                <span className="sc-panel-meta">{team.players.length} players</span>
+              </div>
+              <div className="sc-panel-body">
+                <div className="sc-map-row">
+                  <div className="sc-map-lbl">Theater of Operations</div>
+                  <div className="sc-map-val">{gameState.map}</div>
+                </div>
+                {team.players.map((player) => (
+                  <div key={player.name} className="sc-player-row">
+                    <div className={`sc-race-icon ${raceKey(player.race)}`}>
+                      <img src={`/icons/${raceKey(player.race)}.png`} alt={player.race} />
+                    </div>
+                    <span className={`sc-player-name${player.name === 'Computer' ? ' is-computer' : ''}`}>
+                      {player.name}
+                    </span>
+                    <span className="sc-race-label">{player.race}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {gameState.teams.map((team) => (
-        <div
-          key={team.number}
-          style={{
-            border: '1px solid #ccc',
-            padding: '10px',
-            marginBottom: '10px',
-            borderRadius: '4px',
-          }}
-        >
-          <h3>Team {team.number}</h3>
-          <ul>
-            {team.players.map((player) => (
-              <li key={player.name}>
-                {player.name} - {player.race}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-
-      <div style={{ marginTop: '20px', marginBottom: '20px' }}>
-        <label style={{ display: 'block', marginBottom: '10px' }}>
-          <input
-            type="radio"
-            name="winner"
-            value="1"
-            checked={winningTeam === 1}
-            onChange={() => setWinningTeam(1)}
-            disabled={loading}
-          />
-          Team 1 Won
-        </label>
-        <label style={{ display: 'block' }}>
-          <input
-            type="radio"
-            name="winner"
-            value="2"
-            checked={winningTeam === 2}
-            onChange={() => setWinningTeam(2)}
-            disabled={loading}
-          />
-          Team 2 Won
-        </label>
+      <div className="sc-action-bar">
+        {error
+          ? <span className="sc-error">⚠ {error}</span>
+          : <span className="sc-status">Select the victorious team and record result</span>
+        }
+        <div className="sc-action-space" />
+        <button className="sc-btn" onClick={onSubmit} disabled={loading}>
+          Skip
+        </button>
+        <button className="sc-btn primary" onClick={handleSubmit} disabled={loading || winningTeam === null}>
+          {loading ? 'Recording...' : 'Record Result'}
+        </button>
       </div>
-
-      {error && <div style={{ color: 'red', marginBottom: '10px' }}>{error}</div>}
-
-      <button
-        onClick={handleSubmit}
-        disabled={loading}
-        style={{
-          padding: '8px 16px',
-          backgroundColor: '#4CAF50',
-          color: 'white',
-        }}
-      >
-        {loading ? 'Recording...' : 'Record Result'}
-      </button>
-    </div>
+    </>
   );
 }

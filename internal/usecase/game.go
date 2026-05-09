@@ -13,27 +13,20 @@ import (
 // If the player count is odd, a "Computer" player is added to balance the teams.
 // Players are randomly shuffled before being split into teams.
 func DistributeTeams(playerNames []string) []domain.Team {
-	// Copy input slice to avoid modifying the original
 	playerList := make([]string, len(playerNames))
 	copy(playerList, playerNames)
 
-	// Check if player count is odd and add "Computer" if needed
 	if len(playerList)%2 == 1 {
 		playerList = append(playerList, "Computer")
 	}
 
-	// Randomly shuffle players
 	rand.Shuffle(len(playerList), func(i, j int) {
 		playerList[i], playerList[j] = playerList[j], playerList[i]
 	})
 
-	// Split at midpoint
 	mid := len(playerList) / 2
-
-	// Create teams
 	teams := make([]domain.Team, 2)
 
-	// Team 1
 	teams[0].Number = 1
 	teams[0].Players = make([]domain.Player, mid)
 	for i := 0; i < mid; i++ {
@@ -46,7 +39,6 @@ func DistributeTeams(playerNames []string) []domain.Team {
 		}
 	}
 
-	// Team 2
 	teams[1].Number = 2
 	teams[1].Players = make([]domain.Player, mid)
 	for i := 0; i < mid; i++ {
@@ -70,7 +62,6 @@ func AssignRaces(teamSize int) []domain.Race {
 	racePool := make([]domain.Race, len(domain.AllRaces))
 	copy(racePool, domain.AllRaces)
 
-	// Shuffle initial pool
 	rand.Shuffle(len(racePool), func(i, j int) {
 		racePool[i], racePool[j] = racePool[j], racePool[i]
 	})
@@ -81,7 +72,6 @@ func AssignRaces(teamSize int) []domain.Race {
 			races[i] = racePool[poolIndex]
 			poolIndex++
 		} else {
-			// Pool exhausted, pick random from all races
 			races[i] = domain.AllRaces[rand.Intn(len(domain.AllRaces))]
 		}
 	}
@@ -89,13 +79,11 @@ func AssignRaces(teamSize int) []domain.Race {
 	return races
 }
 
-// GenerateGame orchestrates all randomization into one function that generates
-// a complete game with teams, assigned races, and a randomly selected map.
-func GenerateGame(players []string, maps []string) *domain.Game {
+// generateOnce produces one random game without any repeat-avoidance check.
+func generateOnce(players []string, maps []string) *domain.Game {
 	gameID := uuid.New().String()
 	teams := DistributeTeams(players)
 
-	// Assign races to each team
 	for i := range teams {
 		races := AssignRaces(len(teams[i].Players))
 		for j := range teams[i].Players {
@@ -103,26 +91,79 @@ func GenerateGame(players []string, maps []string) *domain.Game {
 		}
 	}
 
-	// Select random map
 	selectedMap := maps[rand.Intn(len(maps))]
 
-	game := &domain.Game{
+	return &domain.Game{
 		ID:        gameID,
 		Status:    domain.GameStatusDraft,
 		Teams:     teams,
 		Map:       selectedMap,
 		CreatedAt: time.Now(),
 	}
+}
 
-	return game
+// GenerateGame orchestrates all randomization and guarantees the resulting team
+// composition differs from previousTeams (if provided). Retries up to 50 times;
+// falls back to whatever it lands on for very small player counts.
+func GenerateGame(players []string, maps []string, previousTeams [][]string) *domain.Game {
+	const maxAttempts = 50
+	for i := 0; i < maxAttempts; i++ {
+		game := generateOnce(players, maps)
+		if !sameTeamComposition(game.Teams, previousTeams) {
+			return game
+		}
+	}
+	return generateOnce(players, maps)
+}
+
+// sameTeamComposition returns true when the teams produce the same player partition
+// as previousTeams, considering both straight and swapped ordering.
+func sameTeamComposition(teams []domain.Team, previousTeams [][]string) bool {
+	if len(previousTeams) < 2 || len(teams) < 2 {
+		return false
+	}
+
+	curr0 := playerNameSet(teams[0].Players)
+	curr1 := playerNameSet(teams[1].Players)
+	prev0 := stringSet(previousTeams[0])
+	prev1 := stringSet(previousTeams[1])
+
+	return (setsEqual(curr0, prev0) && setsEqual(curr1, prev1)) ||
+		(setsEqual(curr0, prev1) && setsEqual(curr1, prev0))
+}
+
+func playerNameSet(players []domain.Player) map[string]struct{} {
+	s := make(map[string]struct{}, len(players))
+	for _, p := range players {
+		s[p.Name] = struct{}{}
+	}
+	return s
+}
+
+func stringSet(names []string) map[string]struct{} {
+	s := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		s[n] = struct{}{}
+	}
+	return s
+}
+
+func setsEqual(a, b map[string]struct{}) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k := range a {
+		if _, ok := b[k]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // RecordGameResult validates and records the result of a game with the winning team.
-// It validates that the winning team is either 1 or 2, then updates the game status.
 func RecordGameResult(repo repository.GameRepository, gameID string, winningTeam int) error {
 	if winningTeam != 1 && winningTeam != 2 {
 		return domain.ErrInvalidWinningTeam
 	}
-
 	return repo.UpdateGameResult(gameID, winningTeam)
 }
