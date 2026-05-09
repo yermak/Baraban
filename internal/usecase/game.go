@@ -103,17 +103,22 @@ func generateOnce(players []string, maps []string) *domain.Game {
 }
 
 // GenerateGame orchestrates all randomization and guarantees the resulting team
-// composition differs from previousTeams (if provided). Retries up to 50 times;
-// falls back to whatever it lands on for very small player counts.
+// composition differs from previousTeams (if provided). With ≤ 2 players only one
+// partition exists so dedup is skipped. Otherwise retries up to 50 times and falls
+// back to the last attempt rather than generating an extra game on exhaustion.
 func GenerateGame(players []string, maps []string, previousTeams [][]string) *domain.Game {
+	if len(players) <= 2 {
+		return generateOnce(players, maps)
+	}
 	const maxAttempts = 50
+	var last *domain.Game
 	for i := 0; i < maxAttempts; i++ {
-		game := generateOnce(players, maps)
-		if !sameTeamComposition(game.Teams, previousTeams) {
-			return game
+		last = generateOnce(players, maps)
+		if !sameTeamComposition(last.Teams, previousTeams) {
+			return last
 		}
 	}
-	return generateOnce(players, maps)
+	return last
 }
 
 // sameTeamComposition returns true when the teams produce the same player partition
