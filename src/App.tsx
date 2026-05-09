@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GameForm } from './components/GameForm';
 import { GameDisplay } from './components/GameDisplay';
 import { ResultSelector } from './components/ResultSelector';
 import { GameHistory } from './components/GameHistory';
 import { GameState, HistoryEntry } from './types/game';
-import { spin, getHistory, saveHistoryEntry } from './api/client';
+import { spin, recordResult, fetchHistory } from './api/client';
 
 type AppState = 'form' | 'display' | 'result' | 'history';
 
@@ -26,7 +26,19 @@ function App() {
   const [players, setPlayers] = useState<string[]>([]);
   const [maps, setMaps] = useState<string[]>([]);
   const [previousTeams, setPreviousTeams] = useState<string[][] | undefined>(undefined);
-  const [history, setHistory] = useState<HistoryEntry[]>(() => getHistory());
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+
+  const refreshHistory = async () => {
+    try {
+      setHistory(await fetchHistory());
+    } catch (err) {
+      console.error('fetchHistory failed:', err);
+    }
+  };
+
+  useEffect(() => {
+    refreshHistory();
+  }, []);
 
   const handleGameCreated = (game: GameState, originalPlayers: string[], originalMaps: string[]) => {
     setGameState(game);
@@ -52,24 +64,21 @@ function App() {
 
   const handleConfirm = () => setAppState('result');
 
-  const handleResult = (winningTeam: 1 | 2 | null) => {
+  const handleResult = async (winningTeam: 1 | 2 | null) => {
     if (gameState) {
-      const entry: HistoryEntry = {
-        gameId: gameState.gameId,
-        map: gameState.map,
-        date: gameState.timestamp,
-        teams: gameState.teams,
-        winningTeam,
-      };
-      saveHistoryEntry(entry);
-      setHistory(getHistory());
+      try {
+        await recordResult({ gameId: gameState.gameId, winningTeam });
+      } catch (err) {
+        console.error('recordResult failed:', err);
+      }
+      await refreshHistory();
     }
     setGameState(null);
     setAppState('form');
   };
 
-  const handleShowHistory = () => {
-    setHistory(getHistory());
+  const handleShowHistory = async () => {
+    await refreshHistory();
     setAppState('history');
   };
 
