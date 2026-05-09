@@ -93,7 +93,7 @@ The existing schema's `winning_team INT CHECK (winning_team IN (1,2) OR winning_
 - Parse flags: `-port`, `-pgbin`, `-pgdata`.
 - Start embedded postgres → open `*sql.DB` → run migrations.
 - Wire `postgres.NewGameRepository(db)` into all three handlers.
-- Install SIGINT/SIGTERM handler that gracefully shuts down HTTP, then `embeddedPg.Stop()`.
+- Install SIGINT/SIGTERM handler and an HTTP shutdown channel; either trigger gracefully shuts down HTTP, then `embeddedPg.Stop()` runs via `defer`.
 - On any startup failure: log to stderr and `os.Exit(1)` so the Electron startup-error dialog fires.
 
 **`internal/database/embedded.go` (new):**
@@ -137,7 +137,7 @@ Uses a fixed username/password/database name (`baraban` / `baraban` / `baraban`)
 
 **`electron/main.cjs`:**
 - When `app.isPackaged`: ensure `<appData>/Baraban/` exists (create with `fs.mkdirSync({recursive: true})`), then append `-pgdata <appData>/Baraban/pgdata` to the spawn args. Electron creates the parent dir; the Go server (via embedded-postgres' `initdb`) creates `pgdata/` itself on first run.
-- Replace `serverProcess.kill()` on `window-all-closed` with `serverProcess.kill('SIGTERM')` plus a 5-second wait for `exit` before falling back to `SIGKILL`. Guarantees a clean Postgres shutdown in the common case.
+- On `window-all-closed`, POST to a new `/api/shutdown` endpoint and await the server's `exit` event. Force-kill after 5 s. We use an HTTP shutdown rather than a signal because Node's `child_process.kill('SIGTERM')` on Windows is `TerminateProcess` — a force kill, not a graceful signal — which would orphan the Postgres child process and leave the data dir locked.
 
 ### Build
 
