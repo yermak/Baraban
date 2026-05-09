@@ -33,6 +33,9 @@ build/
 # Electron build output
 release/
 
+# Embedded Postgres binaries (downloaded by build.ps1)
+pgbin/
+
 # Environment
 .env
 .env.local
