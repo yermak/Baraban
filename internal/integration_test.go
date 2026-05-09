@@ -12,7 +12,7 @@ func TestEndToEndWorkflow(t *testing.T) {
 	players := []string{"Alice", "Bob", "Charlie", "Dave"}
 	maps := []string{"Destination", "Lost Temple"}
 
-	game := usecase.GenerateGame(players, maps)
+	game := usecase.GenerateGame(players, maps, nil)
 
 	if game.ID == "" || game.Status != domain.GameStatusDraft {
 		t.Fatal("Game generation failed")
@@ -76,7 +76,7 @@ func TestOddPlayerHandling(t *testing.T) {
 	players := []string{"Alice", "Bob", "Charlie"}
 	maps := []string{"Map1"}
 
-	game := usecase.GenerateGame(players, maps)
+	game := usecase.GenerateGame(players, maps, nil)
 
 	totalPlayers := 0
 	for _, team := range game.Teams {
