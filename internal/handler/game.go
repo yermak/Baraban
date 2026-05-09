@@ -8,47 +8,55 @@ import (
 	"net/http"
 )
 
-// SpinHandler handles POST requests to /api/games/spin
-// It parses the request, validates input, calls GenerateGame,
-// and returns a JSON response with the generated game
-func SpinHandler(w http.ResponseWriter, r *http.Request) {
-	var req domain.SpinRequest
+// MakeSpinHandler creates a spin handler that persists generated games.
+// If repo is nil the handler still responds successfully but does not persist.
+func MakeSpinHandler(repo repository.GameRepository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req domain.SpinRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	if len(req.Players) == 0 {
-		http.Error(w, "At least one player is required", http.StatusBadRequest)
-		return
-	}
-	if len(req.Maps) == 0 {
-		http.Error(w, "At least one map is required", http.StatusBadRequest)
-		return
-	}
-
-	game := usecase.GenerateGame(req.Players, req.Maps, req.PreviousTeams)
-
-	response := domain.SpinResponse{
-		GameID:    game.ID,
-		Timestamp: game.CreatedAt.Format("2006-01-02T15:04:05Z"),
-		Map:       game.Map,
-	}
-
-	for _, team := range game.Teams {
-		teamResp := domain.TeamResponse{Number: team.Number}
-		for _, player := range team.Players {
-			teamResp.Players = append(teamResp.Players, domain.PlayerResponse{
-				Name: player.Name,
-				Race: player.Race.String(),
-			})
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "Invalid request body", http.StatusBadRequest)
+			return
 		}
-		response.Teams = append(response.Teams, teamResp)
-	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+		if len(req.Players) == 0 {
+			http.Error(w, "At least one player is required", http.StatusBadRequest)
+			return
+		}
+		if len(req.Maps) == 0 {
+			http.Error(w, "At least one map is required", http.StatusBadRequest)
+			return
+		}
+
+		game := usecase.GenerateGame(req.Players, req.Maps, req.PreviousTeams)
+
+		if repo != nil {
+			if err := repo.CreateGame(game); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+
+		response := domain.SpinResponse{
+			GameID:    game.ID,
+			Timestamp: game.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			Map:       game.Map,
+		}
+
+		for _, team := range game.Teams {
+			teamResp := domain.TeamResponse{Number: team.Number}
+			for _, player := range team.Players {
+				teamResp.Players = append(teamResp.Players, domain.PlayerResponse{
+					Name: player.Name,
+					Race: player.Race.String(),
+				})
+			}
+			response.Teams = append(response.Teams, teamResp)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(response)
+	}
 }
 
 // MakeResultHandler creates a result handler with repository dependency.
