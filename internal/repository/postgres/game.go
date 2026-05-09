@@ -162,6 +162,7 @@ func (r *GameRepository) ListGames() ([]*domain.Game, error) {
 
 	games := make([]*domain.Game, 0)
 	gameByID := make(map[string]*domain.Game)
+	winnerByID := make(map[string]int) // game.ID → winning team number; resolved after players load
 
 	for gameRows.Next() {
 		game := &domain.Game{Teams: []domain.Team{
@@ -178,14 +179,7 @@ func (r *GameRepository) ListGames() ([]*domain.Game, error) {
 		}
 		game.Status = parseGameStatus(status)
 		if winningTeam.Valid {
-			n := int(winningTeam.Int32)
-			for i := range game.Teams {
-				if game.Teams[i].Number == n {
-					t := game.Teams[i]
-					game.WinningTeam = &t
-					break
-				}
-			}
+			winnerByID[game.ID] = int(winningTeam.Int32)
 		}
 		games = append(games, game)
 		gameByID[game.ID] = game
@@ -232,6 +226,21 @@ func (r *GameRepository) ListGames() ([]*domain.Game, error) {
 	}
 	if err := playerRows.Err(); err != nil {
 		return nil, err
+	}
+
+	// Resolve WinningTeam after players are loaded so the pointer points to
+	// a fully-populated Team (including its Players slice).
+	for _, game := range games {
+		n, ok := winnerByID[game.ID]
+		if !ok {
+			continue
+		}
+		for i := range game.Teams {
+			if game.Teams[i].Number == n {
+				game.WinningTeam = &game.Teams[i]
+				break
+			}
+		}
 	}
 
 	return games, nil
