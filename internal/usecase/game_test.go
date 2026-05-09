@@ -48,6 +48,14 @@ func (m *mockGameRepository) UpdateGameResult(gameID string, winningTeam *int) e
 	return domain.ErrGameNotFound
 }
 
+func (m *mockGameRepository) ListGames() ([]*domain.Game, error) {
+	games := make([]*domain.Game, 0, len(m.games))
+	for _, g := range m.games {
+		games = append(games, g)
+	}
+	return games, nil
+}
+
 func TestDistributeTeamsEvenCount(t *testing.T) {
 	players := []string{"Alice", "Bob", "Charlie", "Dave"}
 	teams := DistributeTeams(players)
