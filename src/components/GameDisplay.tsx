@@ -1,4 +1,5 @@
 import { GameState } from '../types/game';
+import { TEAM_NAMES, raceKey, raceIconSrc } from '../utils/race';
 
 interface GameDisplayProps {
   gameState: GameState;
@@ -6,15 +7,6 @@ interface GameDisplayProps {
   onConfirm: () => void;
   loading: boolean;
 }
-
-const TEAM_NAMES = ['Alpha', 'Bravo'];
-
-function raceKey(race: string): string {
-  const r = race.toLowerCase();
-  if (r === 'terran' || r === 'protoss' || r === 'zerg' || r === 'random') return r;
-  return 'computer';
-}
-
 
 export function GameDisplay({ gameState, onReSpin, onConfirm, loading }: GameDisplayProps) {
   return (
@@ -31,17 +23,20 @@ export function GameDisplay({ gameState, onReSpin, onConfirm, loading }: GameDis
               <span className="sc-panel-meta">{team.players.length} players</span>
             </div>
             <div className="sc-panel-body">
-              {team.players.map((player) => (
-                <div key={player.name} className="sc-player-row">
-                  <div className={`sc-race-icon ${raceKey(player.race)}`}>
-                    <img src={`/icons/${raceKey(player.race)}.png`} alt={player.race} />
+              {team.players.map((player) => {
+                const iconSrc = raceIconSrc(player.race);
+                return (
+                  <div key={player.name} className="sc-player-row">
+                    <div className={`sc-race-icon ${raceKey(player.race)}`}>
+                      {iconSrc && <img src={iconSrc} alt={player.race} />}
+                    </div>
+                    <span className={`sc-player-name${player.name === 'Computer' ? ' is-computer' : ''}`}>
+                      {player.name}
+                    </span>
+                    <span className="sc-race-label">{player.race}</span>
                   </div>
-                  <span className={`sc-player-name${player.name === 'Computer' ? ' is-computer' : ''}`}>
-                    {player.name}
-                  </span>
-                  <span className="sc-race-label">{player.race}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ))}

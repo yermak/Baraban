@@ -157,7 +157,7 @@ func TestGenerateGame(t *testing.T) {
 	players := []string{"Alice", "Bob", "Charlie", "Dave"}
 	maps := []string{"Destination", "Lost Temple"}
 
-	game := GenerateGame(players, maps)
+	game := GenerateGame(players, maps, nil)
 
 	if game.ID == "" {
 		t.Error("GenerateGame() returned game with empty ID")
@@ -185,7 +185,7 @@ func TestGenerateGameMapSelection(t *testing.T) {
 	players := []string{"Alice", "Bob"}
 	maps := []string{"Map1", "Map2", "Map3"}
 
-	game := GenerateGame(players, maps)
+	game := GenerateGame(players, maps, nil)
 
 	found := false
 	for _, m := range maps {
@@ -201,7 +201,7 @@ func TestGenerateGameMapSelection(t *testing.T) {
 
 func TestRecordGameResult(t *testing.T) {
 	repo := newMockGameRepository()
-	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"})
+	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"}, nil)
 
 	repo.CreateGame(game)
 
@@ -221,7 +221,7 @@ func TestRecordGameResult(t *testing.T) {
 
 func TestRecordGameResultInvalidTeam(t *testing.T) {
 	repo := newMockGameRepository()
-	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"})
+	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"}, nil)
 	repo.CreateGame(game)
 
 	err := RecordGameResult(repo, game.ID, 3)

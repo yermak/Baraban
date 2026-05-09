@@ -1,18 +1,11 @@
 import { useState } from 'react';
 import { recordResult } from '../api/client';
 import { GameState } from '../types/game';
+import { TEAM_NAMES, raceKey, raceIconSrc } from '../utils/race';
 
 interface ResultSelectorProps {
   gameState: GameState;
   onResult: (winningTeam: 1 | 2 | null) => void;
-}
-
-const TEAM_NAMES = ['Alpha', 'Bravo'];
-
-function raceKey(race: string): string {
-  const r = race.toLowerCase();
-  if (r === 'terran' || r === 'protoss' || r === 'zerg' || r === 'random') return r;
-  return 'computer';
 }
 
 export function ResultSelector({ gameState, onResult }: ResultSelectorProps) {
@@ -34,18 +27,26 @@ export function ResultSelector({ gameState, onResult }: ResultSelectorProps) {
     }
   };
 
+  const selectTeam = (number: 1 | 2) => {
+    if (!loading) setWinningTeam(number);
+  };
+
   return (
     <>
       <div className="sc-choose-winner-title">Choose Winner</div>
       <div className="sc-two-panel">
         {gameState.teams.map((team) => {
           const isSelected = winningTeam === team.number;
+          const teamNumber = team.number as 1 | 2;
           return (
             <div
               key={team.number}
+              role="button"
+              tabIndex={0}
               className={`sc-panel${isSelected ? ' selected' : ''}`}
               style={{ cursor: loading ? 'not-allowed' : 'pointer' }}
-              onClick={() => !loading && setWinningTeam(team.number as 1 | 2)}
+              onClick={() => selectTeam(teamNumber)}
+              onKeyDown={(e) => e.key === 'Enter' && selectTeam(teamNumber)}
             >
               <div className="sc-victory-banner">▶ Victory</div>
               <div className="sc-panel-hd">
@@ -57,17 +58,20 @@ export function ResultSelector({ gameState, onResult }: ResultSelectorProps) {
                   <div className="sc-map-lbl">Theater of Operations</div>
                   <div className="sc-map-val">{gameState.map}</div>
                 </div>
-                {team.players.map((player) => (
-                  <div key={player.name} className="sc-player-row">
-                    <div className={`sc-race-icon ${raceKey(player.race)}`}>
-                      <img src={`/icons/${raceKey(player.race)}.png`} alt={player.race} />
+                {team.players.map((player) => {
+                  const iconSrc = raceIconSrc(player.race);
+                  return (
+                    <div key={player.name} className="sc-player-row">
+                      <div className={`sc-race-icon ${raceKey(player.race)}`}>
+                        {iconSrc && <img src={iconSrc} alt={player.race} />}
+                      </div>
+                      <span className={`sc-player-name${player.name === 'Computer' ? ' is-computer' : ''}`}>
+                        {player.name}
+                      </span>
+                      <span className="sc-race-label">{player.race}</span>
                     </div>
-                    <span className={`sc-player-name${player.name === 'Computer' ? ' is-computer' : ''}`}>
-                      {player.name}
-                    </span>
-                    <span className="sc-race-label">{player.race}</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           );

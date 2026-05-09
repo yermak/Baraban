@@ -273,18 +273,6 @@ body {
   border-bottom: 1px solid var(--red-dim);
 }
 
-.sc-map-banner .sc-map-lbl {
-  font-family: 'Share Tech Mono', monospace;
-  font-size: .55rem; letter-spacing: .22em; text-transform: uppercase;
-  color: var(--green-dim);
-}
-
-.sc-map-banner .sc-map-val {
-  font-size: .95rem; font-weight: 700;
-  letter-spacing: .08em; text-transform: uppercase;
-  color: var(--olive-hi);
-}
-
 /* ── MAP INFO ROW ───────────────────────────────── */
 
 .sc-map-row {

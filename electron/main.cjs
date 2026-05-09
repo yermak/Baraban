@@ -20,10 +20,11 @@ function findFreePort() {
 }
 
 function serverBin() {
+  const exe = process.platform === 'win32' ? 'server.exe' : 'server';
   if (app.isPackaged) {
-    return path.join(process.resourcesPath, 'server.exe');
+    return path.join(process.resourcesPath, exe);
   }
-  return path.join(__dirname, '..', 'bin', 'server.exe');
+  return path.join(__dirname, '..', 'bin', exe);
 }
 
 function serverCwd() {
@@ -41,6 +42,7 @@ function startServer(port) {
     });
 
     serverProcess.on('error', reject);
+    serverProcess.stderr.on('data', (d) => console.error('[server]', d.toString().trimEnd()));
 
     const poll = (attempts) => {
       if (attempts > 50) {
@@ -88,8 +90,4 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   if (serverProcess) serverProcess.kill();
   app.quit();
-});
-
-app.on('before-quit', () => {
-  if (serverProcess) serverProcess.kill();
 });
