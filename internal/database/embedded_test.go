@@ -36,3 +36,10 @@ func TestEmbeddedServerStartStop(t *testing.T) {
 		t.Fatalf("Stop() error = %v", err)
 	}
 }
+
+func TestStopWithoutStart(t *testing.T) {
+	srv := NewServer(Config{DataPath: t.TempDir()})
+	if err := srv.Stop(); err != nil {
+		t.Fatalf("Stop on unstarted server: %v", err)
+	}
+}

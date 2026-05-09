@@ -17,6 +17,9 @@ const (
 	dbPassword = "baraban"
 	dbName     = "baraban"
 	pgVersion  = embeddedpostgres.V16
+
+	pgStartTimeout = 45 * time.Second // budget for postgres to write pidfile and open socket
+	dbPingTimeout  = 30 * time.Second // budget for first successful TCP round-trip
 )
 
 // Config configures the embedded Postgres server.
@@ -31,11 +34,11 @@ type Config struct {
 }
 
 // Server owns an embedded Postgres process and its sql.DB handle.
+// Server is not safe for concurrent use.
 type Server struct {
 	cfg     Config
 	pg      *embeddedpostgres.EmbeddedPostgres
 	db      *sql.DB
-	port    uint32
 	started bool
 }
 
@@ -55,7 +58,6 @@ func (s *Server) Start(ctx context.Context) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pick port: %w", err)
 	}
-	s.port = port
 
 	// runtimePath holds extracted binaries and temp files (e.g. pwfile).
 	// It must be separate from DataPath because the library removes runtimePath
@@ -75,7 +77,7 @@ func (s *Server) Start(ctx context.Context) (*sql.DB, error) {
 		Port(port).
 		DataPath(s.cfg.DataPath).
 		RuntimePath(runtimePath).
-		StartTimeout(45 * time.Second)
+		StartTimeout(pgStartTimeout)
 
 	if s.cfg.BinariesPath != "" {
 		pgCfg = pgCfg.BinariesPath(s.cfg.BinariesPath)
@@ -96,7 +98,7 @@ func (s *Server) Start(ctx context.Context) (*sql.DB, error) {
 		return nil, fmt.Errorf("open db: %w", err)
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	pingCtx, cancel := context.WithTimeout(ctx, dbPingTimeout)
 	defer cancel()
 	if err := db.PingContext(pingCtx); err != nil {
 		_ = db.Close()
