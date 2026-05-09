@@ -59,6 +59,49 @@ func MakeSpinHandler(repo repository.GameRepository) http.HandlerFunc {
 	}
 }
 
+// MakeHistoryHandler serves GET /api/games — full game history, newest first.
+func MakeHistoryHandler(repo repository.GameRepository) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		games, err := repo.ListGames()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		entries := make([]domain.HistoryEntryResponse, 0, len(games))
+		for _, g := range games {
+			teams := make([]domain.TeamResponse, 0, len(g.Teams))
+			for _, team := range g.Teams {
+				tr := domain.TeamResponse{Number: team.Number}
+				for _, p := range team.Players {
+					tr.Players = append(tr.Players, domain.PlayerResponse{
+						Name: p.Name,
+						Race: p.Race.String(),
+					})
+				}
+				teams = append(teams, tr)
+			}
+
+			var winner *int
+			if g.WinningTeam != nil {
+				n := g.WinningTeam.Number
+				winner = &n
+			}
+
+			entries = append(entries, domain.HistoryEntryResponse{
+				GameID:      g.ID,
+				Map:         g.Map,
+				Date:        g.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+				Teams:       teams,
+				WinningTeam: winner,
+			})
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(entries)
+	}
+}
+
 // MakeResultHandler creates a result handler with repository dependency.
 // req.WinningTeam may be 1, 2, or null (skipped).
 func MakeResultHandler(repo repository.GameRepository) http.HandlerFunc {

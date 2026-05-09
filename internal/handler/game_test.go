@@ -183,3 +183,71 @@ func TestMakeResultHandlerInvalidTeam(t *testing.T) {
 		t.Errorf("status = %d, want 400", w.Code)
 	}
 }
+
+func TestMakeHistoryHandlerEmpty(t *testing.T) {
+	h := MakeHistoryHandler(newMemRepo())
+	req := httptest.NewRequest("GET", "/api/games", nil)
+	w := httptest.NewRecorder()
+
+	h.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var entries []domain.HistoryEntryResponse
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("entries len = %d, want 0", len(entries))
+	}
+}
+
+func TestMakeHistoryHandlerWithGames(t *testing.T) {
+	repo := newMemRepo()
+	winner := 1
+	repo.created["g1"] = &domain.Game{
+		ID:     "g1",
+		Status: domain.GameStatusCompleted,
+		Map:    "Destination",
+		Teams: []domain.Team{
+			{Number: 1, Players: []domain.Player{{Name: "Alice", Race: domain.RaceTerran, Team: 1}}},
+			{Number: 2, Players: []domain.Player{{Name: "Bob", Race: domain.RaceZerg, Team: 2}}},
+		},
+		WinningTeam: &domain.Team{Number: 1},
+	}
+	_ = winner
+
+	h := MakeHistoryHandler(repo)
+	req := httptest.NewRequest("GET", "/api/games", nil)
+	w := httptest.NewRecorder()
+
+	h.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var entries []domain.HistoryEntryResponse
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries len = %d, want 1", len(entries))
+	}
+	e := entries[0]
+	if e.GameID != "g1" {
+		t.Errorf("gameId = %q, want g1", e.GameID)
+	}
+	if e.WinningTeam == nil || *e.WinningTeam != 1 {
+		t.Errorf("winningTeam = %v, want 1", e.WinningTeam)
+	}
+	if e.Map != "Destination" {
+		t.Errorf("map = %q, want Destination", e.Map)
+	}
+	if len(e.Teams) != 2 {
+		t.Fatalf("teams len = %d, want 2", len(e.Teams))
+	}
+	if e.Teams[0].Players[0].Race != "Terran" {
+		t.Errorf("team1 player race = %q, want Terran", e.Teams[0].Players[0].Race)
+	}
+}
