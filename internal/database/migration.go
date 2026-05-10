@@ -27,11 +27,17 @@ func CreateGamePlayersTable() string {
 );`
 }
 
-// RunMigrations executes all schema migrations
+// CreateGamesCreatedAtIndex returns SQL to create the descending created_at index for history queries
+func CreateGamesCreatedAtIndex() string {
+	return `CREATE INDEX IF NOT EXISTS games_created_at_idx ON games (created_at DESC);`
+}
+
+// RunMigrations executes all schema migrations in order
 func RunMigrations(db *sql.DB) error {
 	migrations := []string{
 		CreateGamesTable(),
 		CreateGamePlayersTable(),
+		CreateGamesCreatedAtIndex(),
 	}
 
 	for _, migration := range migrations {

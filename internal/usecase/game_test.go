@@ -29,19 +29,31 @@ func (m *mockGameRepository) GetGame(gameID string) (*domain.Game, error) {
 	return nil, domain.ErrGameNotFound
 }
 
-func (m *mockGameRepository) UpdateGameResult(gameID string, winningTeam int) error {
+func (m *mockGameRepository) UpdateGameResult(gameID string, winningTeam *int) error {
 	if game, ok := m.games[gameID]; ok {
 		game.Status = domain.GameStatusCompleted
-		// Set the winning team reference from the teams in the game
-		for _, team := range game.Teams {
-			if team.Number == winningTeam {
-				game.WinningTeam = &team
-				break
+		if winningTeam != nil {
+			for _, team := range game.Teams {
+				if team.Number == *winningTeam {
+					t := team
+					game.WinningTeam = &t
+					break
+				}
 			}
+		} else {
+			game.WinningTeam = nil
 		}
 		return nil
 	}
 	return domain.ErrGameNotFound
+}
+
+func (m *mockGameRepository) ListGames() ([]*domain.Game, error) {
+	games := make([]*domain.Game, 0, len(m.games))
+	for _, g := range m.games {
+		games = append(games, g)
+	}
+	return games, nil
 }
 
 func TestDistributeTeamsEvenCount(t *testing.T) {
@@ -199,15 +211,15 @@ func TestGenerateGameMapSelection(t *testing.T) {
 	}
 }
 
-func TestRecordGameResult(t *testing.T) {
+func intPtr(v int) *int { return &v }
+
+func TestRecordGameResultTeam1(t *testing.T) {
 	repo := newMockGameRepository()
 	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"}, nil)
-
 	repo.CreateGame(game)
 
-	err := RecordGameResult(repo, game.ID, 1)
-	if err != nil {
-		t.Errorf("RecordGameResult() error = %v", err)
+	if err := RecordGameResult(repo, game.ID, intPtr(1)); err != nil {
+		t.Fatalf("RecordGameResult() error = %v", err)
 	}
 
 	updated, _ := repo.GetGame(game.ID)
@@ -215,7 +227,25 @@ func TestRecordGameResult(t *testing.T) {
 		t.Errorf("Game status = %v, want %v", updated.Status, domain.GameStatusCompleted)
 	}
 	if updated.WinningTeam == nil || updated.WinningTeam.Number != 1 {
-		t.Errorf("Winning team = %v, want team with number 1", updated.WinningTeam)
+		t.Errorf("Winning team = %v, want team 1", updated.WinningTeam)
+	}
+}
+
+func TestRecordGameResultSkipped(t *testing.T) {
+	repo := newMockGameRepository()
+	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"}, nil)
+	repo.CreateGame(game)
+
+	if err := RecordGameResult(repo, game.ID, nil); err != nil {
+		t.Fatalf("RecordGameResult(nil) error = %v", err)
+	}
+
+	updated, _ := repo.GetGame(game.ID)
+	if updated.Status != domain.GameStatusCompleted {
+		t.Errorf("Game status = %v, want completed", updated.Status)
+	}
+	if updated.WinningTeam != nil {
+		t.Errorf("Winning team = %v, want nil for skipped game", updated.WinningTeam)
 	}
 }
 
@@ -224,8 +254,7 @@ func TestRecordGameResultInvalidTeam(t *testing.T) {
 	game := GenerateGame([]string{"Alice", "Bob"}, []string{"Map1"}, nil)
 	repo.CreateGame(game)
 
-	err := RecordGameResult(repo, game.ID, 3)
-	if err == nil {
+	if err := RecordGameResult(repo, game.ID, intPtr(3)); err == nil {
 		t.Error("RecordGameResult() with invalid team should return error")
 	}
 }

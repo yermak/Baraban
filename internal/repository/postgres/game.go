@@ -109,10 +109,14 @@ func (r *GameRepository) GetGame(gameID string) (*domain.Game, error) {
 	return game, nil
 }
 
-func (r *GameRepository) UpdateGameResult(gameID string, winningTeam int) error {
+func (r *GameRepository) UpdateGameResult(gameID string, winningTeam *int) error {
+	var team sql.NullInt32
+	if winningTeam != nil {
+		team = sql.NullInt32{Int32: int32(*winningTeam), Valid: true}
+	}
 	_, err := r.db.Exec(
 		`UPDATE games SET status = $1, winning_team = $2, completed_at = $3 WHERE id = $4`,
-		domain.GameStatusCompleted.String(), winningTeam, time.Now(), gameID,
+		domain.GameStatusCompleted.String(), team, time.Now(), gameID,
 	)
 	return err
 }
@@ -141,4 +145,103 @@ func parseGameStatus(s string) domain.GameStatus {
 	default:
 		return domain.GameStatusDraft
 	}
+}
+
+// ListGames returns all games ordered by created_at descending, with players
+// eagerly loaded. Used by the history endpoint.
+func (r *GameRepository) ListGames() ([]*domain.Game, error) {
+	gameRows, err := r.db.Query(`
+		SELECT id, status, map_name, created_at, completed_at, winning_team
+		FROM games
+		ORDER BY created_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer gameRows.Close()
+
+	games := make([]*domain.Game, 0)
+	gameByID := make(map[string]*domain.Game)
+	winnerByID := make(map[string]int) // game.ID → winning team number; resolved after players load
+
+	for gameRows.Next() {
+		game := &domain.Game{Teams: []domain.Team{
+			{Number: 1, Players: []domain.Player{}},
+			{Number: 2, Players: []domain.Player{}},
+		}}
+		var status string
+		var winningTeam sql.NullInt32
+
+		if err := gameRows.Scan(
+			&game.ID, &status, &game.Map, &game.CreatedAt, &game.CompletedAt, &winningTeam,
+		); err != nil {
+			return nil, err
+		}
+		game.Status = parseGameStatus(status)
+		if winningTeam.Valid {
+			winnerByID[game.ID] = int(winningTeam.Int32)
+		}
+		games = append(games, game)
+		gameByID[game.ID] = game
+	}
+	if err := gameRows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(games) == 0 {
+		return games, nil
+	}
+
+	playerRows, err := r.db.Query(`
+		SELECT game_id, team_number, player_name, race, is_computer
+		FROM game_players
+		ORDER BY game_id, team_number, player_name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer playerRows.Close()
+
+	for playerRows.Next() {
+		var gameID, name, raceStr string
+		var teamNum int
+		var isComputer bool
+		if err := playerRows.Scan(&gameID, &teamNum, &name, &raceStr, &isComputer); err != nil {
+			return nil, err
+		}
+		game, ok := gameByID[gameID]
+		if !ok {
+			continue
+		}
+		idx := teamNum - 1
+		if idx < 0 || idx >= len(game.Teams) {
+			continue
+		}
+		game.Teams[idx].Players = append(game.Teams[idx].Players, domain.Player{
+			Name:       name,
+			Race:       parseRace(raceStr),
+			Team:       teamNum,
+			IsComputer: isComputer,
+		})
+	}
+	if err := playerRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Resolve WinningTeam after players are loaded so the pointer points to
+	// a fully-populated Team (including its Players slice).
+	for _, game := range games {
+		n, ok := winnerByID[game.ID]
+		if !ok {
+			continue
+		}
+		for i := range game.Teams {
+			if game.Teams[i].Number == n {
+				game.WinningTeam = &game.Teams[i]
+				break
+			}
+		}
+	}
+
+	return games, nil
 }

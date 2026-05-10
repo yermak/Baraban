@@ -2,11 +2,13 @@
 
 const { app, BrowserWindow, dialog } = require('electron');
 const { spawn } = require('child_process');
+const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const path = require('path');
 
 let serverProcess = null;
+let serverPort = null;
 
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -34,27 +36,105 @@ function serverCwd() {
   return path.join(__dirname, '..');
 }
 
+function pgDataPath() {
+  if (!app.isPackaged) {
+    return null; // server uses default (next to binary) in dev/portable
+  }
+  const dir = path.join(app.getPath('appData'), 'Baraban');
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, 'pgdata');
+}
+
+function buildServerArgs(port) {
+  const args = ['-port', String(port)];
+  const data = pgDataPath();
+  if (data) {
+    args.push('-pgdata', data);
+  }
+  return args;
+}
+
 function startServer(port) {
   return new Promise((resolve, reject) => {
-    serverProcess = spawn(serverBin(), ['-port', String(port)], {
+    const args = buildServerArgs(port);
+    serverProcess = spawn(serverBin(), args, {
       cwd: serverCwd(),
       windowsHide: true,
     });
 
     serverProcess.on('error', reject);
+    serverProcess.on('exit', (code, signal) => {
+      console.error(`[server] exited code=${code} signal=${signal}`);
+    });
     serverProcess.stderr.on('data', (d) => console.error('[server]', d.toString().trimEnd()));
+    serverProcess.stdout.on('data', (d) => console.log('[server]', d.toString().trimEnd()));
 
     const poll = (attempts) => {
-      if (attempts > 50) {
+      if (attempts > 480) {
         reject(new Error('Server did not start in time'));
         return;
       }
       const req = http.get(`http://127.0.0.1:${port}/`, () => resolve());
-      req.on('error', () => setTimeout(() => poll(attempts + 1), 150));
+      req.on('error', () => setTimeout(() => poll(attempts + 1), 250));
       req.end();
     };
 
-    setTimeout(() => poll(0), 150);
+    setTimeout(() => poll(0), 250);
+  });
+}
+
+function requestShutdown(port) {
+  return new Promise((resolve) => {
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: '/api/shutdown',
+      method: 'POST',
+      timeout: 2000,
+    }, (res) => {
+      res.resume();
+      res.on('end', resolve);
+    });
+    req.on('error', resolve);
+    req.on('timeout', () => { req.destroy(); resolve(); });
+    req.end();
+  });
+}
+
+// Note: Node's child_process.kill('SIGTERM') on Windows is TerminateProcess —
+// a force-kill, not a graceful signal. So we ask the server to shut itself
+// down via HTTP, then wait for its 'exit' event. Only fall back to kill()
+// if the server doesn't exit on its own within 5 s.
+function shutdownServer() {
+  return new Promise((resolve) => {
+    if (!serverProcess || serverProcess.exitCode !== null) {
+      resolve();
+      return;
+    }
+
+    let resolved = false;
+    const finish = () => {
+      if (!resolved) {
+        resolved = true;
+        resolve();
+      }
+    };
+
+    const timer = setTimeout(() => {
+      try { serverProcess.kill(); } catch (e) { /* ignore */ }
+      finish();
+    }, 5000);
+
+    serverProcess.once('exit', () => {
+      clearTimeout(timer);
+      finish();
+    });
+
+    if (serverPort) {
+      requestShutdown(serverPort).catch(() => { /* ignore */ });
+    } else {
+      try { serverProcess.kill(); } catch (e) { /* ignore */ }
+    }
   });
 }
 
@@ -79,15 +159,17 @@ function createWindow(port) {
 app.whenReady().then(async () => {
   try {
     const port = await findFreePort();
+    serverPort = port;
     await startServer(port);
     createWindow(port);
   } catch (err) {
     dialog.showErrorBox('Startup failed', String(err));
+    await shutdownServer();
     app.quit();
   }
 });
 
-app.on('window-all-closed', () => {
-  if (serverProcess) serverProcess.kill();
+app.on('window-all-closed', async () => {
+  await shutdownServer();
   app.quit();
 });

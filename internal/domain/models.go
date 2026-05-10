@@ -103,14 +103,25 @@ type SpinResponse struct {
 	Timestamp string         `json:"timestamp"`
 }
 
-// ResultRequest represents a request to record game result
+// ResultRequest represents a request to record game result.
+// WinningTeam is nil when the game is recorded as skipped.
 type ResultRequest struct {
 	GameID      string `json:"gameId"`
-	WinningTeam int    `json:"winningTeam"`
+	WinningTeam *int   `json:"winningTeam"`
 }
 
 // ResultResponse represents the response from a result request
 type ResultResponse struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
+}
+
+// HistoryEntryResponse is the JSON shape returned by GET /api/games.
+// The field names match the frontend's HistoryEntry type.
+type HistoryEntryResponse struct {
+	GameID      string         `json:"gameId"`
+	Map         string         `json:"map"`
+	Date        string         `json:"date"`
+	Teams       []TeamResponse `json:"teams"`
+	WinningTeam *int           `json:"winningTeam"`
 }

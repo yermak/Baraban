@@ -30,7 +30,7 @@ export interface SpinResponse {
 
 export interface ResultRequest {
   gameId: string;
-  winningTeam: number;
+  winningTeam: 1 | 2 | null;
 }
 
 export interface ResultResponse {

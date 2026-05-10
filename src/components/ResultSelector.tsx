@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { recordResult } from '../api/client';
 import { GameState } from '../types/game';
 import { TEAM_NAMES, raceKey, raceIconSrc } from '../utils/race';
 
 interface ResultSelectorProps {
   gameState: GameState;
-  onResult: (winningTeam: 1 | 2 | null) => void;
+  onResult: (winningTeam: 1 | 2 | null) => Promise<void> | void;
 }
 
 export function ResultSelector({ gameState, onResult }: ResultSelectorProps) {
@@ -18,8 +17,7 @@ export function ResultSelector({ gameState, onResult }: ResultSelectorProps) {
     setError('');
     setLoading(true);
     try {
-      await recordResult({ gameId: gameState.gameId, winningTeam });
-      onResult(winningTeam);
+      await onResult(winningTeam);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to record result');
     } finally {
