@@ -19,6 +19,13 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Printf("error: %v", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	port := flag.String("port", "8080", "HTTP port to listen on")
 	pgBin := flag.String("pgbin", "", "Path to pre-extracted Postgres binaries (default: <exe dir>/pgbin)")
 	pgData := flag.String("pgdata", "", "Path to Postgres data directory (default: <exe dir>/pgdata)")
@@ -26,7 +33,7 @@ func main() {
 
 	exeDir, err := executableDir()
 	if err != nil {
-		log.Fatalf("resolve executable dir: %v", err)
+		return fmt.Errorf("resolve executable dir: %w", err)
 	}
 
 	binPath := *pgBin
@@ -49,7 +56,7 @@ func main() {
 	defer startCancel()
 	db, err := srv.Start(startCtx)
 	if err != nil {
-		log.Fatalf("start postgres: %v", err)
+		return fmt.Errorf("start postgres: %w", err)
 	}
 	defer func() {
 		if err := srv.Stop(); err != nil {
@@ -58,7 +65,7 @@ func main() {
 	}()
 
 	if err := database.RunMigrations(db); err != nil {
-		log.Fatalf("run migrations: %v", err)
+		return fmt.Errorf("run migrations: %w", err)
 	}
 
 	repo := postgres.NewGameRepository(db)
@@ -112,10 +119,11 @@ func main() {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
+	var runErr error
 	select {
 	case err := <-serverErrCh:
 		if err != nil {
-			log.Fatalf("http server: %v", err)
+			runErr = fmt.Errorf("http server: %w", err)
 		}
 	case sig := <-sigCh:
 		log.Printf("received %s, shutting down", sig)
@@ -128,6 +136,8 @@ func main() {
 	if err := httpServer.Shutdown(shutCtx); err != nil {
 		log.Printf("http shutdown: %v", err)
 	}
+
+	return runErr
 }
 
 func executableDir() (string, error) {

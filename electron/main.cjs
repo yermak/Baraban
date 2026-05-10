@@ -70,7 +70,7 @@ function startServer(port) {
     serverProcess.stdout.on('data', (d) => console.log('[server]', d.toString().trimEnd()));
 
     const poll = (attempts) => {
-      if (attempts > 200) {
+      if (attempts > 480) {
         reject(new Error('Server did not start in time'));
         return;
       }
@@ -164,6 +164,7 @@ app.whenReady().then(async () => {
     createWindow(port);
   } catch (err) {
     dialog.showErrorBox('Startup failed', String(err));
+    await shutdownServer();
     app.quit();
   }
 });
