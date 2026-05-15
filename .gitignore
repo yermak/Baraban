@@ -20,7 +20,11 @@ yarn-error.log*
 .npm
 *.tsbuildinfo
 dist/
-build/
+build/*
+# Track app icon assets that live under build/
+!build/icon.ico
+!build/icon.png
+!build/make-icon.ps1
 
 # IDEs
 .vscode/

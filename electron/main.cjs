@@ -145,6 +145,7 @@ function createWindow(port) {
     minWidth: 800,
     minHeight: 600,
     title: 'Baraban',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     backgroundColor: '#060912',
     webPreferences: {
       nodeIntegration: false,
