@@ -7,6 +7,10 @@ interface GameFormProps {
   previousTeams?: string[][];
 }
 
+function parseMaps(text: string): string[] {
+  return text.split('\n').map(m => m.trim()).filter(m => m && !m.startsWith('#'));
+}
+
 export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
   const [playersText, setPlayersText] = useState(() => localStorage.getItem('baraban_players') ?? '');
   const [mapsText, setMapsText] = useState(() => localStorage.getItem('baraban_maps') ?? '');
@@ -18,7 +22,7 @@ export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
     setLoading(true);
     try {
       const players = playersText.trim().split('\n').filter(p => p.trim());
-      const maps = mapsText.trim().split('\n').filter(m => m.trim());
+      const maps = parseMaps(mapsText);
       if (players.length === 0 || maps.length === 0) {
         setError('Enter at least one operative and one battleground');
         setLoading(false);
@@ -34,7 +38,7 @@ export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
   };
 
   const playerCount = playersText.trim().split('\n').filter(p => p.trim()).length;
-  const mapCount = mapsText.trim().split('\n').filter(m => m.trim()).length;
+  const mapCount = parseMaps(mapsText).length;
 
   return (
     <>
