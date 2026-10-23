@@ -10,14 +10,20 @@ const path = require('path');
 let serverProcess = null;
 let serverPort = null;
 
-function findFreePort() {
+// Fixed port keeps the page origin stable, so localStorage (saved players
+// and maps) survives restarts.
+// ponytail: if the port is busy we fall back to a random one and that run
+// starts with empty lists; move storage to the server if that ever matters.
+const PREFERRED_PORT = 47615;
+
+function findFreePort(port = PREFERRED_PORT) {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const port = srv.address().port;
-      srv.close(() => resolve(port));
+    srv.listen(port, '127.0.0.1', () => {
+      const bound = srv.address().port;
+      srv.close(() => resolve(bound));
     });
-    srv.on('error', reject);
+    srv.on('error', (err) => (port ? findFreePort(0).then(resolve, reject) : reject(err)));
   });
 }
 
