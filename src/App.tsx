@@ -53,7 +53,7 @@ function App() {
   const lastMap = gameState?.map ?? history[0]?.map;
 
   const handleReSpin = async () => {
-    const pool = playableMaps(maps, players.length, lastMap);
+    const pool = playableMaps(maps, players, lastMap);
     if (!players.length || !pool.length) return;
     setLoading(true);
     try {

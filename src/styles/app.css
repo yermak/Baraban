@@ -225,19 +225,24 @@ body {
 .sc-textarea::placeholder { color: var(--green-dim); opacity: .55; }
 .sc-textarea:disabled { opacity: .38; cursor: not-allowed; }
 
-.sc-map-list {
-  flex-shrink: 0; max-height: 30%; overflow-y: auto;
-  display: flex; flex-wrap: wrap; gap: 4px;
-  padding: 0 8px 8px;
+/* Mirror layer: same box and font as the textarea so lines line up exactly. */
+.sc-mirror-wrap { position: relative; }
+.sc-mirror {
+  position: absolute; inset: 8px; width: auto;
+  overflow: hidden; scrollbar-gutter: stable;
+  white-space: pre-wrap; overflow-wrap: break-word;
 }
-.sc-map-chip {
-  font-family: 'Share Tech Mono', monospace;
-  font-size: .7rem;
-  padding: 1px 6px;
-  border: 1px solid var(--olive-dim);
-  color: var(--green);
+.sc-mirror .off { opacity: .35; text-decoration: line-through; }
+.sc-mirror-input, .sc-mirror-input:focus {
+  position: relative;
+  background: transparent; color: transparent; caret-color: var(--green);
+  scrollbar-gutter: stable;
+  box-shadow: none; /* would darken the mirror text; the mirror draws it instead */
 }
-.sc-map-chip.off { opacity: .35; text-decoration: line-through; }
+.sc-mirror-wrap:has(.sc-mirror-input:focus) .sc-mirror {
+  box-shadow: inset 0 0 20px rgba(0,0,0,.7), 0 0 8px rgba(100,100,44,.35);
+}
+.sc-mirror-wrap:has(.sc-mirror-input:disabled) .sc-mirror { opacity: .38; }
 
 /* ── PLAYER ROW ─────────────────────────────────── */
 
