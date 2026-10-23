@@ -225,6 +225,20 @@ body {
 .sc-textarea::placeholder { color: var(--green-dim); opacity: .55; }
 .sc-textarea:disabled { opacity: .38; cursor: not-allowed; }
 
+.sc-map-list {
+  flex-shrink: 0; max-height: 30%; overflow-y: auto;
+  display: flex; flex-wrap: wrap; gap: 4px;
+  padding: 0 8px 8px;
+}
+.sc-map-chip {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .7rem;
+  padding: 1px 6px;
+  border: 1px solid var(--olive-dim);
+  color: var(--green);
+}
+.sc-map-chip.off { opacity: .35; text-decoration: line-through; }
+
 /* ── PLAYER ROW ─────────────────────────────────── */
 
 .sc-player-row {

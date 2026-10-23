@@ -5,6 +5,7 @@ import { ResultSelector } from './components/ResultSelector';
 import { GameHistory } from './components/GameHistory';
 import { GameState, HistoryEntry } from './types/game';
 import { spin, recordResult, fetchHistory } from './api/client';
+import { playableMaps } from './utils/maps';
 
 type AppState = 'form' | 'display' | 'result' | 'history';
 
@@ -48,11 +49,15 @@ function App() {
     setAppState('display');
   };
 
+  // Current spin's map, or the last played one so a restart doesn't repeat it.
+  const lastMap = gameState?.map ?? history[0]?.map;
+
   const handleReSpin = async () => {
-    if (!players.length || !maps.length) return;
+    const pool = playableMaps(maps, players.length, lastMap);
+    if (!players.length || !pool.length) return;
     setLoading(true);
     try {
-      const newGame = await spin({ players, maps, previousTeams });
+      const newGame = await spin({ players, maps: pool, previousTeams });
       setGameState(newGame);
       setPreviousTeams(teamsToNames(newGame));
     } catch (err) {
@@ -99,7 +104,7 @@ function App() {
 
       <div className="sc-content">
         {appState === 'form' && (
-          <GameForm onGameCreated={handleGameCreated} previousTeams={previousTeams} />
+          <GameForm onGameCreated={handleGameCreated} previousTeams={previousTeams} lastMap={lastMap} />
         )}
         {appState === 'display' && gameState && (
           <GameDisplay

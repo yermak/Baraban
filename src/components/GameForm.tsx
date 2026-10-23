@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { spin } from '../api/client';
 import { GameState } from '../types/game';
+import { mapFits, parseMaps, playableMaps } from '../utils/maps';
 
 interface GameFormProps {
   onGameCreated: (gameState: GameState, players: string[], maps: string[]) => void;
   previousTeams?: string[][];
+  lastMap?: string;
 }
 
-function parseMaps(text: string): string[] {
-  return text.split('\n').map(m => m.trim()).filter(m => m && !m.startsWith('#'));
-}
-
-export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
+export function GameForm({ onGameCreated, previousTeams, lastMap }: GameFormProps) {
   const [playersText, setPlayersText] = useState(() => localStorage.getItem('baraban_players') ?? '');
   const [mapsText, setMapsText] = useState(() => localStorage.getItem('baraban_maps') ?? '');
   const [loading, setLoading] = useState(false);
@@ -28,7 +26,13 @@ export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
         setLoading(false);
         return;
       }
-      const response = await spin({ players, maps, previousTeams });
+      const pool = playableMaps(maps, players.length, lastMap);
+      if (pool.length === 0) {
+        setError(`No battleground fits ${players.length} operatives`);
+        setLoading(false);
+        return;
+      }
+      const response = await spin({ players, maps: pool, previousTeams });
       onGameCreated(response, players, maps);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Spin failed');
@@ -38,7 +42,8 @@ export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
   };
 
   const playerCount = playersText.trim().split('\n').filter(p => p.trim()).length;
-  const mapCount = parseMaps(mapsText).length;
+  const mapList = parseMaps(mapsText);
+  const fitCount = mapList.filter(m => mapFits(m, playerCount)).length;
 
   return (
     <>
@@ -65,7 +70,7 @@ export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
         <div className="sc-panel">
           <div className="sc-panel-hd">
             <span className="sc-panel-title">Battlegrounds</span>
-            <span className="sc-panel-meta">{mapCount} listed</span>
+            <span className="sc-panel-meta">{fitCount} of {mapList.length} playable</span>
           </div>
           <div className="sc-textarea-wrap">
             <textarea
@@ -75,10 +80,17 @@ export function GameForm({ onGameCreated, previousTeams }: GameFormProps) {
                 setMapsText(e.target.value);
                 localStorage.setItem('baraban_maps', e.target.value);
               }}
-              placeholder={"Lost Temple\nBloodBath\nDestination"}
+              placeholder={"Lost Temple\nBloodBath (4)\nDestination (t)"}
               disabled={loading}
             />
           </div>
+          {mapList.length > 0 && (
+            <div className="sc-map-list">
+              {mapList.map((m, i) => (
+                <span key={i} className={'sc-map-chip' + (mapFits(m, playerCount) ? '' : ' off')}>{m}</span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
