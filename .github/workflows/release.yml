@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
 
+concurrency: release
+
 permissions:
   contents: write
 
@@ -20,7 +22,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          tag="v${ver}-build.${{ github.run_number }}"
+          # major.minor from Cargo.toml; patch = last released patch + 1
+          mm=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2 | cut -d. -f1,2)
+          last=$(gh release list --limit 1000 --json tagName \
+            -q "[.[].tagName | select(startswith(\"v$mm.\")) | ltrimstr(\"v$mm.\") | tonumber? ] | max // -1")
+          tag="v$mm.$((last + 1))"
           gh release create "$tag" target/release/baraban2.exe target/release/baraban-migrate.exe \
             --target "$GITHUB_SHA" --title "$tag" --generate-notes
