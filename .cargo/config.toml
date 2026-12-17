@@ -1,0 +1,5 @@
+# This machine sets CC/CXX to MinGW gcc globally. An empty target-specific
+# value makes the cc crate find MSVC itself, which bundled SQLite needs.
+[env]
+CC_x86_64_pc_windows_msvc = ""
+CXX_x86_64_pc_windows_msvc = ""
