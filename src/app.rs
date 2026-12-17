@@ -52,6 +52,8 @@ enum Action {
 pub struct BarabanApp {
     conn: Result<Connection, String>,
     screen: Screen,
+    /// Screen to return to when leaving History.
+    back_to: Screen,
     players_text: String,
     maps_text: String,
     error: String,
@@ -82,6 +84,7 @@ impl BarabanApp {
             maps_text: setting("maps"),
             conn,
             screen: Screen::Form,
+            back_to: Screen::Form,
             error: String::new(),
             current: None,
             players: Vec::new(),
@@ -163,7 +166,7 @@ impl BarabanApp {
                 let mut pool: Vec<String> = Vec::new();
                 for m in maps.iter().filter(|m| logic::map_fits(m, slots, has_computer)) {
                     let name = logic::map_name(m);
-                    if !pool.contains(&name) {
+                    if !name.is_empty() && !pool.contains(&name) {
                         pool.push(name);
                     }
                 }
@@ -215,11 +218,14 @@ impl BarabanApp {
             }
             Action::ShowHistory => {
                 self.refresh_history();
+                if self.screen != Screen::History {
+                    self.back_to = self.screen;
+                }
                 self.screen = Screen::History;
             }
             Action::Back => {
                 self.error.clear();
-                self.screen = Screen::Form;
+                self.screen = self.back_to;
             }
         }
     }

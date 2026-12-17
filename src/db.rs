@@ -93,9 +93,9 @@ pub fn last_played_map(conn: &Connection) -> rusqlite::Result<Option<String>> {
     .optional()
 }
 
-/// All games, newest first, players sorted by name within each team.
+/// Completed games (drafts left out), newest first, players sorted by name within each team.
 pub fn list_games(conn: &Connection) -> rusqlite::Result<Vec<Game>> {
-    let mut stmt = conn.prepare("SELECT id, map_name, created_at, winning_team FROM games ORDER BY created_at DESC")?;
+    let mut stmt = conn.prepare("SELECT id, map_name, created_at, winning_team FROM games WHERE status = 'completed' ORDER BY created_at DESC")?;
     let mut games: Vec<Game> = stmt
         .query_map([], |r| {
             Ok(Game {
@@ -142,6 +142,7 @@ mod tests {
         };
         create_game(&mut conn, &g).unwrap();
         assert_eq!(last_played_map(&conn).unwrap(), None);
+        assert!(list_games(&conn).unwrap().is_empty(), "drafts stay out of history");
         record_result(&conn, "g1", Some(2)).unwrap();
         assert_eq!(last_played_map(&conn).unwrap().as_deref(), Some("Lost Temple"));
         let list = list_games(&conn).unwrap();

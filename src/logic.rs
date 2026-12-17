@@ -23,13 +23,23 @@ pub struct Game {
 }
 
 /// Split players into two equal teams, adding a Computer when the count is odd.
+/// Two Computers (one listed + one added) go to opposite teams: a team can't hold
+/// the same name twice.
 fn distribute(players: &[String]) -> [Vec<String>; 2] {
     let mut list = players.to_vec();
     if list.len() % 2 == 1 {
         list.push(COMPUTER.into());
     }
+    let computers = list.iter().filter(|p| *p == COMPUTER).count();
+    if computers == 2 {
+        list.retain(|p| p != COMPUTER);
+    }
     list.shuffle(&mut rand::rng());
-    let second = list.split_off(list.len() / 2);
+    let mut second = list.split_off(list.len() / 2);
+    if computers == 2 {
+        list.push(COMPUTER.into());
+        second.push(COMPUTER.into());
+    }
     [list, second]
 }
 
@@ -171,6 +181,15 @@ mod tests {
         assert_eq!(teams[1].len(), 2);
         assert!(teams.iter().flatten().any(|p| p.name == COMPUTER));
         assert_eq!(map, "m");
+    }
+
+    #[test]
+    fn listed_computer_plus_added_split_apart() {
+        for _ in 0..50 {
+            let [a, b] = distribute(&s(&["a", "b", COMPUTER]));
+            assert_eq!((a.len(), b.len()), (2, 2));
+            assert!(a.iter().any(|p| p == COMPUTER) && b.iter().any(|p| p == COMPUTER));
+        }
     }
 
     #[test]
