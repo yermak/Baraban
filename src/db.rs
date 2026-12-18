@@ -1,4 +1,4 @@
-//! SQLite storage (replaces the old embedded Postgres).
+//! SQLite storage.
 
 use crate::logic::{COMPUTER, Game, Player};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -27,11 +27,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 /// UTC timestamps are stored as fixed-width text so they sort as strings.
 pub fn now() -> String {
-    fmt_utc(chrono::Utc::now())
-}
-
-pub fn fmt_utc(t: chrono::DateTime<chrono::Utc>) -> String {
-    t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+    chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

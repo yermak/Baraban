@@ -2,13 +2,11 @@
 name = "baraban"
 version = "0.2.0"
 edition = "2024"
-default-run = "baraban2"
 
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 eframe = "0.38.1"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
-postgres = "0.19.15"
 rand = { version = "0.10.5", default-features = false, features = ["std", "thread_rng"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 uuid = { version = "1.29.3", features = ["v4"] }
@@ -16,7 +14,6 @@ uuid = { version = "1.29.3", features = ["v4"] }
 [build-dependencies]
 winresource = "0.1.34"
 
-# The window app builds as baraban2.exe; the migration tool (src/bin) stays baraban-migrate.exe.
 [[bin]]
 name = "baraban2"
 path = "src/main.rs"
