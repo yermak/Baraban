@@ -28,6 +28,6 @@ jobs:
             -q "[.[].tagName | select(startswith(\"v$mm.\")) | ltrimstr(\"v$mm.\") | tonumber? ] | max // -1")
           tag="v$mm.$((last + 1))"
           zip="Baraban2-$tag-windows-x64.zip"
-          7z a "$zip" ./target/release/baraban2.exe ./target/release/baraban-migrate.exe \
+          7z a "$zip" ./target/release/baraban2.exe \
             ./LICENSE ./assets/OFL-Rajdhani.txt ./assets/OFL-ShareTechMono.txt
           gh release create "$tag" "$zip" --target "$GITHUB_SHA" --title "$tag" --generate-notes

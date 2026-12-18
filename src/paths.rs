@@ -7,18 +7,13 @@ fn roaming() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// Folder for the new SQLite file: `--data <dir>` wins, else %APPDATA%\Baraban2.
+/// Folder for the SQLite file: `--data <dir>` wins, else %APPDATA%\Baraban2.
 pub fn data_dir(args: &[String]) -> PathBuf {
     flag(args, "--data").map(PathBuf::from).unwrap_or_else(|| roaming().join("Baraban2"))
 }
 
 pub fn db_file(args: &[String]) -> PathBuf {
     data_dir(args).join("baraban.db")
-}
-
-/// Where the old Electron/Postgres app kept its data.
-pub fn old_dir() -> PathBuf {
-    roaming().join("baraban")
 }
 
 pub fn flag(args: &[String], name: &str) -> Option<String> {

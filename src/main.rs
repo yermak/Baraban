@@ -38,45 +38,9 @@ fn main() -> eframe::Result {
     }
 
     let db_path = paths::db_file(&args);
-    let notice = first_start_migration(&db_path);
     eframe::run_native(
         "Baraban",
         options,
-        Box::new(move |cc| Ok(Box::new(app::BarabanApp::new(&cc.egui_ctx, &db_path, shot, notice)))),
+        Box::new(move |cc| Ok(Box::new(app::BarabanApp::new(&cc.egui_ctx, &db_path, shot)))),
     )
-}
-
-/// Until the old app's data has been brought over once, run the migration tool
-/// that ships next to this program (hidden, waits a few seconds). Returns a
-/// message for the status bar when it fails; the app then starts clean and
-/// tries again next time.
-fn first_start_migration(db_path: &std::path::Path) -> Option<String> {
-    let tool = std::env::current_exe().ok()?.with_file_name(if cfg!(windows) { "baraban-migrate.exe" } else { "baraban-migrate" });
-    if !tool.exists() || !paths::old_dir().exists() {
-        return None;
-    }
-    let dir = db_path.parent()?;
-    std::fs::create_dir_all(dir).ok()?;
-    if db::open(db_path).ok().and_then(|c| db::get_setting(&c, "migrated")).is_some() {
-        return None;
-    }
-    let mut cmd = std::process::Command::new(tool);
-    cmd.arg("--data").arg(dir).arg("--no-pause");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    // Null stdio: the old database server it starts would otherwise hold our pipes open.
-    let ok = cmd
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success());
-    if ok {
-        return None;
-    }
-    let log = std::fs::read_to_string(dir.join("migrate.log")).unwrap_or_default();
-    Some(format!("Old games weren't brought over: {}", log.lines().last().unwrap_or("migration tool failed")))
 }

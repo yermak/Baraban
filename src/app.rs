@@ -63,14 +63,13 @@ pub struct BarabanApp {
     prev_teams: Vec<Vec<String>>,
     winner: Option<u8>,
     history: Vec<Game>,
-    old_data_waiting: bool,
     shot: Option<PathBuf>,
     frames: u32,
     shot_done: Arc<AtomicBool>,
 }
 
 impl BarabanApp {
-    pub fn new(ctx: &egui::Context, db_path: &Path, shot: Option<PathBuf>, notice: Option<String>) -> Self {
+    pub fn new(ctx: &egui::Context, db_path: &Path, shot: Option<PathBuf>) -> Self {
         style(ctx);
         let conn = db_path
             .parent()
@@ -92,16 +91,11 @@ impl BarabanApp {
             prev_teams: Vec::new(),
             winner: None,
             history: Vec::new(),
-            old_data_waiting: false,
             shot,
             frames: 0,
             shot_done: Arc::new(AtomicBool::new(false)),
         };
         app.refresh_history();
-        app.old_data_waiting = notice.is_some();
-        if let Some(n) = notice {
-            app.error = n;
-        }
         if let Err(e) = &app.conn {
             app.error = e.clone();
         }
@@ -212,7 +206,6 @@ impl BarabanApp {
                     return;
                 }
                 self.refresh_history();
-                self.old_data_waiting = false;
                 self.current = None;
                 self.screen = Screen::Form;
             }
@@ -493,17 +486,6 @@ impl BarabanApp {
             let g = text(ui, "NO GAMES RECORDED YET", 22.4, GREEN_DIM, true, 4.5);
             let c = full.center();
             ui.painter().galley(c - g.size() / 2.0, g, GREEN_DIM);
-            if self.old_data_waiting {
-                let g = text(
-                    ui,
-                    "Games from the previous version can be brought over: run baraban-migrate once.",
-                    17.0,
-                    OLIVE_TEXT,
-                    true,
-                    0.5,
-                );
-                ui.painter().galley(pos2(c.x - g.size().x / 2.0, c.y + 30.0), g, OLIVE_TEXT);
-            }
             return;
         }
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
