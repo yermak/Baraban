@@ -22,25 +22,34 @@ pub struct Game {
     pub winning_team: Option<u8>,
 }
 
-/// Split players into two equal teams, adding a Computer when the count is odd.
-/// Two Computers (one listed + one added) go to opposite teams: a team can't hold
-/// the same name twice.
+/// "Computer", "Computer 2", ...: numbered because a stored team can't hold a name twice.
+pub fn is_computer(name: &str) -> bool {
+    name.strip_prefix(COMPUTER)
+        .is_some_and(|n| n.is_empty() || n.strip_prefix(' ').is_some_and(|n| n.parse::<u32>().is_ok()))
+}
+
+/// The listed players plus `extra` Computers; Computers typed into the list count too.
+pub fn with_computers(players: &[String], extra: usize) -> Vec<String> {
+    let (computers, mut all): (Vec<String>, Vec<String>) = players.iter().cloned().partition(|p| is_computer(p));
+    for n in 1..=computers.len() + extra {
+        all.push(if n == 1 { COMPUTER.into() } else { format!("{COMPUTER} {n}") });
+    }
+    all
+}
+
+/// Split players into two teams as equal as possible, all Computers on the same one.
+/// With an odd count the Computers' team gets the extra slot.
 fn distribute(players: &[String]) -> [Vec<String>; 2] {
-    let mut list = players.to_vec();
-    if list.len() % 2 == 1 {
-        list.push(COMPUTER.into());
-    }
-    let computers = list.iter().filter(|p| *p == COMPUTER).count();
-    if computers == 2 {
-        list.retain(|p| p != COMPUTER);
-    }
-    list.shuffle(&mut rand::rng());
-    let mut second = list.split_off(list.len() / 2);
-    if computers == 2 {
-        list.push(COMPUTER.into());
-        second.push(COMPUTER.into());
-    }
-    [list, second]
+    let mut rng = rand::rng();
+    let (mut first, mut humans): (Vec<String>, Vec<String>) = players.iter().cloned().partition(|p| is_computer(p));
+    humans.shuffle(&mut rng);
+    let fill = players.len().div_ceil(2).saturating_sub(first.len());
+    let second = humans.split_off(fill);
+    first.append(&mut humans);
+    first.shuffle(&mut rng);
+    let mut teams = [first, second];
+    teams.shuffle(&mut rng);
+    teams
 }
 
 /// First 4 picks use every race once in shuffled order, then any race.
@@ -149,10 +158,9 @@ pub fn map_name(map: &str) -> String {
     s.trim().to_string()
 }
 
-/// Slot count (players + added Computer) and whether a Computer plays.
+/// Slot count and whether a Computer plays.
 pub fn slots_for(players: &[String]) -> (usize, bool) {
-    let adds = players.len() % 2 == 1;
-    (players.len() + adds as usize, adds || players.iter().any(|p| p == COMPUTER))
+    (players.len(), players.iter().any(|p| is_computer(p)))
 }
 
 /// "(N)" caps the slots, "(t)" maps can't host a Computer.
@@ -175,21 +183,27 @@ mod tests {
     }
 
     #[test]
-    fn teams_balanced_with_computer() {
-        let (teams, map) = generate(&s(&["a", "b", "c"]), &s(&["m"]), &[]);
-        assert_eq!(teams[0].len(), 2);
-        assert_eq!(teams[1].len(), 2);
-        assert!(teams.iter().flatten().any(|p| p.name == COMPUTER));
-        assert_eq!(map, "m");
+    fn computers_share_a_team() {
+        // humans, computers -> sizes of the Computers' team and the other one
+        for (humans, computers, want) in
+            [(3, 1, (2, 2)), (4, 1, (3, 2)), (4, 2, (3, 3)), (5, 3, (4, 4)), (2, 3, (3, 2)), (1, 3, (3, 1)), (3, 0, (2, 1))]
+        {
+            let names: Vec<String> = (0..humans).map(|i| format!("p{i}")).collect();
+            let all = with_computers(&names, computers);
+            for _ in 0..50 {
+                let mut teams = distribute(&all);
+                teams.sort_by_key(|t| (t.iter().filter(|p| is_computer(p)).count(), t.len()));
+                let [b, a] = teams;
+                assert_eq!(a.iter().filter(|p| is_computer(p)).count(), computers);
+                assert_eq!((a.len(), b.len()), want);
+            }
+        }
     }
 
     #[test]
-    fn listed_computer_plus_added_split_apart() {
-        for _ in 0..50 {
-            let [a, b] = distribute(&s(&["a", "b", COMPUTER]));
-            assert_eq!((a.len(), b.len()), (2, 2));
-            assert!(a.iter().any(|p| p == COMPUTER) && b.iter().any(|p| p == COMPUTER));
-        }
+    fn computer_names() {
+        assert_eq!(with_computers(&s(&["a", COMPUTER, "b"]), 2), s(&["a", "b", "Computer", "Computer 2", "Computer 3"]));
+        assert!(!is_computer("Computerman") && !is_computer("Computer X"));
     }
 
     #[test]
@@ -220,6 +234,7 @@ mod tests {
 
     #[test]
     fn map_tags() {
+        assert_eq!(parse_maps("A\n#B\n  # C\n\nD"), s(&["A", "D"]));
         assert_eq!(map_name("BloodBath (4)"), "BloodBath");
         assert_eq!(map_name("Destination (t) (8)"), "Destination");
         assert_eq!(map_name("Python"), "Python");
@@ -227,6 +242,6 @@ mod tests {
         assert!(map_fits("BloodBath (4)", 4, false));
         assert!(!map_fits("Destination (T)", 4, true));
         assert!(map_fits("Destination (t)", 4, false));
-        assert_eq!(slots_for(&s(&["a", "b", "c"])), (4, true));
+        assert_eq!(slots_for(&with_computers(&s(&["a", "b", "c"]), 1)), (4, true));
     }
 }

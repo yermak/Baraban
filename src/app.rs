@@ -1,5 +1,5 @@
 use crate::db;
-use crate::logic::{self, COMPUTER, Game, Player};
+use crate::logic::{self, Game, Player};
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontFamily, FontId, Galley, Mesh, Pos2, Rect, Sense, Stroke, StrokeKind,
     Ui, UiBuilder, ViewportCommand, pos2, text::LayoutJob, text::TextFormat, vec2,
@@ -56,6 +56,8 @@ pub struct BarabanApp {
     back_to: Screen,
     players_text: String,
     maps_text: String,
+    /// Computers to add, 0 to 3.
+    computers: usize,
     error: String,
     current: Option<Game>,
     players: Vec<String>,
@@ -81,6 +83,7 @@ impl BarabanApp {
         let mut app = Self {
             players_text: setting("players"),
             maps_text: setting("maps"),
+            computers: setting("computers").parse().unwrap_or(0).min(3),
             conn,
             screen: Screen::Form,
             back_to: Screen::Form,
@@ -154,6 +157,11 @@ impl BarabanApp {
                 let mut seen = std::collections::HashSet::new();
                 if let Some(dup) = players.iter().find(|p| !seen.insert(p.as_str())) {
                     self.error = format!("{dup} is listed twice");
+                    return;
+                }
+                let players = logic::with_computers(&players, self.computers);
+                if players.len() < 2 || players.iter().all(|p| logic::is_computer(p)) {
+                    self.error = "Not enough players for two teams".into();
                     return;
                 }
                 let (slots, has_computer) = logic::slots_for(&players);
@@ -310,8 +318,8 @@ impl eframe::App for BarabanApp {
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
-                    if !self.error.is_empty() {
-                        label(ui, &format!("⚠ {}", self.error), 19.2, RED_BRIGHT, true, 1.0);
+                    let (status, color, spacing) = if !self.error.is_empty() {
+                        (format!("⚠ {}", self.error), RED_BRIGHT, 1.0)
                     } else {
                         let status = match self.screen {
                             Screen::Form => "Ready — configure operatives and battlegrounds".to_string(),
@@ -322,35 +330,47 @@ impl eframe::App for BarabanApp {
                                 format!("{n} game{} recorded", if n == 1 { "" } else { "s" })
                             }
                         };
-                        label(ui, &status, 19.2, GREEN_DIM, true, 2.9);
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match self.screen {
-                        Screen::Form => {
-                            if button(ui, "Spin", true, true, 27.0).clicked() {
-                                action = Some(Action::Spin);
+                        (status, GREEN_DIM, 2.9)
+                    };
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        match self.screen {
+                            Screen::Form => {
+                                if button(ui, "Spin", true, true, 27.0).clicked() {
+                                    action = Some(Action::Spin);
+                                }
+                                ui.add_space(12.0);
+                                self.computers_dropdown(ui);
+                            }
+                            Screen::Display => {
+                                if button(ui, "Confirm & Play", true, true, 27.0).clicked() {
+                                    action = Some(Action::Confirm);
+                                }
+                                if button(ui, "Re-Spin", false, true, 27.0).clicked() {
+                                    action = Some(Action::ReSpin);
+                                }
+                            }
+                            Screen::Result => {
+                                if button(ui, "Record Result", true, self.winner.is_some(), 27.0).clicked() {
+                                    action = Some(Action::Record(self.winner));
+                                }
+                                if button(ui, "Skip", false, true, 27.0).clicked() {
+                                    action = Some(Action::Record(None));
+                                }
+                            }
+                            Screen::History => {
+                                if button(ui, "Back", true, true, 27.0).clicked() {
+                                    action = Some(Action::Back);
+                                }
                             }
                         }
-                        Screen::Display => {
-                            if button(ui, "Confirm & Play", true, true, 27.0).clicked() {
-                                action = Some(Action::Confirm);
-                            }
-                            if button(ui, "Re-Spin", false, true, 27.0).clicked() {
-                                action = Some(Action::ReSpin);
-                            }
-                        }
-                        Screen::Result => {
-                            if button(ui, "Record Result", true, self.winner.is_some(), 27.0).clicked() {
-                                action = Some(Action::Record(self.winner));
-                            }
-                            if button(ui, "Skip", false, true, 27.0).clicked() {
-                                action = Some(Action::Record(None));
-                            }
-                        }
-                        Screen::History => {
-                            if button(ui, "Back", true, true, 27.0).clicked() {
-                                action = Some(Action::Back);
-                            }
-                        }
+                        // The status takes what the controls leave and is cut with "…" in a narrow window.
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            let mut job = LayoutJob::default();
+                            job.append(&status, 0.0, fmt(19.2, color, true, spacing));
+                            job.wrap = egui::text::TextWrapping::truncate_at_width((ui.available_width() - 12.0).max(0.0));
+                            let g = ui.fonts_mut(|f| f.layout_job(job));
+                            ui.add(egui::Label::new(g).selectable(false));
+                        });
                     });
                 });
             })
@@ -385,7 +405,7 @@ impl BarabanApp {
     fn form_ui(&mut self, ui: &mut Ui) {
         let players = logic::parse_players(&self.players_text);
         let maps = logic::parse_maps(&self.maps_text);
-        let (slots, has_computer) = logic::slots_for(&players);
+        let (slots, has_computer) = logic::slots_for(&logic::with_computers(&players, self.computers));
         let fitting = maps.iter().filter(|m| logic::map_fits(m, slots, has_computer)).count();
         let (left, right) = two_columns(ui.available_rect_before_wrap());
         ui.allocate_rect(ui.available_rect_before_wrap(), Sense::hover());
@@ -396,10 +416,34 @@ impl BarabanApp {
             self.save_setting("players", &t);
         }
         let body = panel(ui, right, false, "Battlegrounds", &format!("{fitting} of {} playable", maps.len()));
-        let fits = move |line: &str| !logic::is_map_line(line) || logic::map_fits(line.trim(), slots, has_computer);
+        let fits = move |line: &str| line.trim().is_empty() || logic::is_map_line(line) && logic::map_fits(line.trim(), slots, has_computer);
         if editor(ui, body, "maps", &mut self.maps_text, "Lost Temple\nBloodBath (4)\nDestination (t)", Some(&fits)) {
             let t = self.maps_text.clone();
             self.save_setting("maps", &t);
+        }
+    }
+
+    /// "Computers" label and dropdown, styled like the buttons; for a right-to-left layout.
+    fn computers_dropdown(&mut self, ui: &mut Ui) {
+        let item = |n: usize| {
+            egui::RichText::new(n.to_string()).font(FontId::new(27.0, FontFamily::Name("semibold".into()))).color(OLIVE_TEXT)
+        };
+        let before = self.computers;
+        ui.scope(|ui| {
+            ui.spacing_mut().interact_size.y = 56.0;
+            ui.spacing_mut().button_padding = vec2(16.0, 0.0);
+            egui::ComboBox::from_id_salt("computers").width(84.0).selected_text(item(before)).show_ui(ui, |ui| {
+                ui.spacing_mut().interact_size.y = 40.0;
+                ui.spacing_mut().button_padding = vec2(12.0, 0.0);
+                for n in 0..=3 {
+                    ui.selectable_value(&mut self.computers, n, item(n));
+                }
+            });
+        });
+        ui.add_space(6.0);
+        label(ui, "COMPUTERS", 19.2, GREEN_DIM, true, 2.9);
+        if self.computers != before {
+            self.save_setting("computers", &self.computers.to_string());
         }
     }
 
@@ -514,6 +558,19 @@ fn style(ctx: &egui::Context) {
     let prop = fonts.families[&FontFamily::Proportional].clone();
     fonts.families.entry(FontFamily::Name("semibold".into())).or_default().extend(prop);
     ctx.set_fonts(fonts);
+    // The original's race icons, kept in egui's memory under the race name for `race_icon`.
+    for (race, png) in [
+        ("Terran", &include_bytes!("../assets/race-terran.png")[..]),
+        ("Protoss", &include_bytes!("../assets/race-protoss.png")[..]),
+        ("Zerg", &include_bytes!("../assets/race-zerg.png")[..]),
+        ("Random", &include_bytes!("../assets/race-random.png")[..]),
+    ] {
+        let img = image::load_from_memory(png).expect("bundled icon").to_rgba8();
+        let size = [img.width() as usize, img.height() as usize];
+        let img = egui::ColorImage::from_rgba_unmultiplied(size, &img);
+        let tex = ctx.load_texture(race, img, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique(race), tex));
+    }
     ctx.set_theme(egui::Theme::Dark);
     ctx.all_styles_mut(|s| {
         s.visuals = egui::Visuals::dark();
@@ -525,16 +582,24 @@ fn style(ctx: &egui::Context) {
         v.selection.bg_fill = Color32::from_rgb(0x30, 0x40, 0x18);
         v.selection.stroke = Stroke::new(1.0, OLIVE_BRIGHT);
         v.text_cursor.stroke = Stroke::new(2.0, GREEN);
-        for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.noninteractive] {
+        for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.noninteractive] {
             w.corner_radius = CornerRadius::ZERO;
             w.expansion = 0.0;
         }
         v.widgets.inactive.weak_bg_fill = BG_BTN;
-        v.widgets.inactive.bg_stroke = Stroke::new(1.0, OLIVE_DIM);
         v.widgets.hovered.weak_bg_fill = BG_BTN_HOVER;
         v.widgets.hovered.bg_stroke = Stroke::new(1.0, OLIVE_BRIGHT);
         v.widgets.active.weak_bg_fill = Color32::from_rgb(0x24, 0x1e, 0x0c);
         v.widgets.active.bg_stroke = Stroke::new(1.0, OLIVE_HI);
+        for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+            w.fg_stroke.color = OLIVE_TEXT;
+        }
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0, OLIVE);
+        v.widgets.open.weak_bg_fill = BG_BTN_HOVER;
+        v.widgets.open.bg_stroke = Stroke::new(1.0, OLIVE_BRIGHT);
+        v.menu_corner_radius = CornerRadius::ZERO;
+        v.window_fill = BG_BTN;
+        v.window_stroke = Stroke::new(1.0, OLIVE_BRIGHT);
         s.spacing.scroll.bar_width = 5.0;
         s.spacing.scroll.floating = false;
     });
@@ -680,22 +745,21 @@ fn race_color(race: &str) -> Color32 {
     }
 }
 
-/// Round race badge: tinted circle with the race's letter.
+/// Round race badge: tinted circle with the race's icon.
 fn race_icon(p: &egui::Painter, c: Pos2, race: &str, fade: f32) {
     let col = race_color(race).gamma_multiply(fade);
     p.circle(c, 22.0, col.gamma_multiply(0.14), Stroke::new(1.0, col));
-    let letter = match race {
-        "Random" => "?",
-        r => &r[..1.min(r.len())],
-    };
-    p.text(c, Align2::CENTER_CENTER, letter, FontId::proportional(24.0), col);
+    if let Some(tex) = p.ctx().data(|d| d.get_temp::<egui::TextureHandle>(egui::Id::unique(race))) {
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        p.image(tex.id(), Rect::from_center_size(c, vec2(28.0, 28.0)), uv, Color32::WHITE.gamma_multiply(fade));
+    }
 }
 
 /// One player line: badge, name, race label at the right.
 fn player_line(ui: &Ui, r: Rect, pl: &Player, fade: f32) {
     let p = ui.painter();
     race_icon(p, pos2(r.left() + 12.0 + 22.0, r.center().y), &pl.race, fade);
-    let computer = pl.name == COMPUTER;
+    let computer = logic::is_computer(&pl.name);
     let mut f = fmt(25.0, if computer { COMPUTER_C } else { GREEN }.gamma_multiply(fade), true, 0.0);
     f.italics = computer;
     let mut job = LayoutJob::default();
@@ -722,7 +786,7 @@ fn player_rows(ui: &mut Ui, body: Rect, team: &[Player], id: &str) {
     });
 }
 
-/// Multiline input inside a panel body; maps get unplayable lines struck out.
+/// Multiline input inside a panel body; maps get unplayable and "#" commented lines struck out.
 /// Returns true when the text changed.
 fn editor(ui: &mut Ui, body: Rect, id: &str, text_buf: &mut String, hint: &str, fits: Option<&dyn Fn(&str) -> bool>) -> bool {
     let area = body.shrink(8.0);
