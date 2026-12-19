@@ -1,6 +1,6 @@
 //! SQLite storage.
 
-use crate::logic::{COMPUTER, Game, Player};
+use crate::logic::{Game, Player, is_computer};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::Path;
 
@@ -63,7 +63,7 @@ pub fn create_game(conn: &mut Connection, g: &Game) -> rusqlite::Result<()> {
         for p in team {
             tx.execute(
                 "INSERT INTO game_players (game_id, team_number, player_name, race, is_computer) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![g.id, i as i64 + 1, p.name, p.race, p.name == COMPUTER],
+                params![g.id, i as i64 + 1, p.name, p.race, is_computer(&p.name)],
             )?;
         }
     }
@@ -123,6 +123,7 @@ pub fn list_games(conn: &Connection) -> rusqlite::Result<Vec<Game>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::COMPUTER;
 
     #[test]
     fn roundtrip() {
